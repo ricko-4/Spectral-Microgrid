@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectral Tie-Line Selection: Research Page</title>
+<style>:root {
+  --line: #bbb;
+  --muted: #666;
+  --blue: #1d4ed8;
+  --red: #dc2626;
+  --green: #059669;
+  --purple: #7c3aed;
+  --rule: 1px solid #bbb;
+  --card: #fff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+  font: 14px/1.5 Arial, Helvetica, sans-serif;
+  color: #111;
+  background: #fff;
+}
+
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+p { margin: 6px 0; }
+a { color: #1d4ed8; }
+.dim { color: var(--muted); }
+
+.banner { border-bottom: 1px solid var(--line); margin-bottom: 12px; text-align: center; }
+.banner .sub { margin: 0 0 4px; color: var(--muted); }
+.banner .by { margin: 0 0 10px; font-size: 13px; }
+
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-bottom: 10px; }
+.tabs a { padding: 3px 8px; }
+.tabs button.on { background: #111; color: #fff; }
+
+.page { min-height: 60vh; }
+.pane { display: none; }
+.pane.on { display: block; }
+
+.row { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; margin-bottom: 16px; }
+.col { min-width: 0; }
+.c12 { grid-column: span 12; }
+.c8 { grid-column: span 8; }
+.c7 { grid-column: span 7; }
+.c6 { grid-column: span 6; }
+.c5 { grid-column: span 5; }
+.c4 { grid-column: span 4; }
+.c3 { grid-column: span 3; }
+
+.card { border: 1px solid var(--line); padding: 8px 10px; margin-bottom: 12px; }
+
+button, select, input[type=number] { font: inherit; padding: 2px 8px; }
+button { cursor: pointer; }
+button.on { background: #111; color: #fff; }
+button.warn { color: var(--red); }
+
+.ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.k { display: inline-block; min-width: 8ch; font-weight: bold; }
+.sl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 20px; margin: 8px 0; }
+.sl label { display: block; }
+input[type=range] { width: 100%; }
+
+canvas { display: block; width: 100%; background: #fff; border: 1px solid var(--line); }
+.t { font-weight: bold; margin: 0 0 4px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
+.stats span { display: block; color: var(--muted); font-size: 12px; }
+.stats b { font-size: 16px; }
+
+#msg { min-height: 1.5em; color: var(--red); margin-top: 6px; }
+#log { font: 12px monospace; max-height: 110px; overflow: auto; margin-top: 8px; padding: 4px 6px; border: 1px solid var(--line); }
+
+table.m { border-collapse: collapse; width: 100%; }
+table.m th, table.m td { border: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+table.m th { background: #f0f0f0; }
+table.m td.off { color: #999; background: #f6f6f6; }
+
+.tag { border: 1px solid var(--line); padding: 0 5px; font-family: monospace; }
+
+pre { margin: 0; overflow: auto; max-height: 72vh; padding: 10px; font: 12px/1.45 monospace; background: #f6f6f6; border: 1px solid var(--line); }
+code { font-family: monospace; }
+
+figure { margin: 0 0 16px; }
+figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+.sw { display: inline-block; width: 10px; height: 10px; margin-right: 4px; }
+
+footer { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 10px; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 767px) {
+  .row { display: block; }
+  .col { margin-bottom: 12px; }
+}
+
+.wrapp{max-width:1280px;margin:0 auto;border-left:var(--rule);border-right:var(--rule)}
+.sec{border-bottom:var(--rule);padding:22px 24px}
+.sec h2{font-size:18px;margin:0 0 10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0}.two>div{padding:0 20px 0 0}.two>div+div{padding:0 0 0 20px;border-left:var(--rule)}
+iframe{width:100%;height:1080px;border:var(--rule);background:#fff}
+#log{max-height:none;overflow:visible;font:inherit;padding:0;border:0}
+.log{border:var(--rule);background:var(--card);margin:10px 0;padding:10px 14px}.log b{font-family:"IBM Plex Mono",monospace}
+.log.f{border-left:8px solid var(--red)}.log.g{border-left:8px solid var(--green)}
+table.m th,table.m td{font-size:12.5px}table.m th:first-child,table.m td:first-child,table.m td:nth-child(2){text-align:left}
+@media(max-width:767px){table.m{display:block;overflow-x:auto;white-space:nowrap}pre,figure,.log{max-width:100%}.two{display:block}.two>div,.two>div+div{padding:0;border-left:0;margin-bottom:12px}.sec{padding:16px}iframe{height:1500px}}
+</style>
+</head><body>
+<div class="banner"><h1>Spectral Tie-Line Selection: Benchmarks</h1>
+<p class="sub">Results from the C++ solver and the Python verification script.</p>
+<p class="by">Made by Ritwik Kumar</p>
+<div class="tabs"><a href="index.html" style="border-left:0">Simulator</a><a href="#bench">Benchmarks</a><a href="#log">Engineering log</a><a href="#related">Related work</a></div></div>
+<div class="wrapp">
+
+<div class="sec"><div class="two"><div>
+<h2>Fault recovery, measured</h2>
+<p>Line e24 opens while the pump draws locked-rotor current. The controller detects the fault itself, with no timer. Left: legacy thermal breaker. Right: spectral selection.</p>
+<table class="m"><tr><th>Case</th><th>V<sub>5</sub> pre (V)</th><th>Breaker V<sub>6</sub> final (V)</th><th>Spectral V<sub>5</sub> final</th><th>V<sub>6</sub> min / final</th><th>Detected</th><th>Ties closed</th><th>Peak tie (A)</th></tr>
+<tr><td><b>Hero:</b> R<sub>ij</sub> = 1.0 &Omega; (spec), I<sub>lr</sub> = 6.67 A</td><td>8.83</td><td>0.01 (min -0.73)</td><td>6.58</td><td>4.37 / 4.79</td><td>+1.0 ms</td><td>T34 @ +1 ms</td><td>6.7</td></tr><tr><td>R<sub>ij</sub> = 0.1 &Omega;, I<sub>lr</sub> = 6.67 A (spec pump)</td><td>11.34</td><td>-0.01 (min -0.77)</td><td>9.67</td><td>9.33 / 9.40</td><td>+33.0 ms</td><td>T14 @ +-4 ms, T36 @ +-3 ms, T34 @ +-2 ms</td><td>22.9</td></tr><tr><td>R<sub>ij</sub> = 0.1 &Omega;, I<sub>lr</sub> = 4 A</td><td>11.34</td><td>0.00 (min -0.72)</td><td>10.80</td><td>8.89 / 10.59</td><td>+1.0 ms</td><td>T34 @ +1 ms, T14 @ +2 ms</td><td>6.4</td></tr></table>
+<p class="dim">The hero case is the specification as written: 1.0&nbsp;&Omega; lines and the 6.67 A pump. The GIF shows it. At 0.1&nbsp;&Omega; the spec pump draws 6.67 A through e46 (limit 4.5 A), so the thermal breaker opens e46 about 15 ms into the run, before the fault; the controller then fires on that event (3 detections before the fault, ties closed at 16, 17, 18 ms) and the first detection after the fault comes only at +33 ms. That row is not a success story about the controller; it shows the specified pump overloading the specified line. The 4 A row removes that overload.</p>
+</div><div><img src="results/fault_recovery.gif" alt="Looping simulated fault-recovery waveforms: breaker versus spectral" style="width:100%;border:var(--rule);background:#fff"></div></div></div>
+
+<div class="sec"><h2>Live simulator</h2>
+<iframe src="index.html" title="Interactive Spectral Tie-Line Selection simulator" loading="lazy"></iframe></div>
+
+<div class="sec"><h2>Control-loop architecture</h2>
+<figure><img src="results/photo2_architecture.png" alt="Block diagram of the Spectral Tie-Line Selection control loop"></figure>
+<p>The weights are w<sub>ij</sub> = (V<sub>nom</sub> / R<sub>ij</sub>) · max(0, 1 − (I<sub>ij</sub> / I<sub>max</sub>)<sup>2</sup>), the Laplacian is L=D-W, and a candidate tie e=(p,q) with a<sub>e</sub> = e<sub>p</sub> − e<sub>q</sub> and Δ w=12 S changes λ<sub>2</sub> through the roots of</p>
+<pre>f(λ) = 1 + Δw * sum_k (u_k·a_e)^2 / (λ_k - λ) = 0</pre></div>
+
+<div class="sec" id="bench"><h2>Benchmarks</h2>
+<h3>1. Solver on disconnected baselines (λ<sub>2</sub>=0 at the start)</h3>
+<p>After a fault the operating graph is disconnected, so the starting λ<sub>2</sub> is exactly 0. 1,000 cases (feeder pairs plus a joining tie, weight changes inside a feeder, random 2-3 component graphs) were solved by the C++ secular solver and compared with <code>scipy.linalg.eigh</code>. Maximum absolute error: <b>2.6e-06</b> (float32) and <b>5.0e-09</b> (float64, limited by the 1e-6 Newton tolerance). Newton iterations: mean 4.18, maximum 12 (the cap). Jacobi sweeps: mean 2.99, maximum 4.</p>
+<figure><img src="results/photo4b_disconnected_baseline.png" alt="Disconnected baseline accuracy"></figure>
+<h3>2. Connected baselines and iteration counts</h3>
+<p>1,000 independent and 1,000 sequential perturbations, N=6 and N=50, double precision: maximum relative error of λ<sub>2</sub> 1.5e-13 (N=6) and 5.5e-12 (N=50); sequential 2.5e-14 and 1.5e-12. Newton iterations: mean 4.0 (max 6) and 3.0 (max 7). The float32 C++ build reaches 2.5e-06 over its 1,000 trials.</p>
+<figure><img src="results/photo4_accuracy_convergence.png" alt="Accuracy and convergence"></figure>
+<h3>3. Runtime scaling, with what is timed</h3>
+<p>The curve labelled secular times the one-dimensional root-finding for λ<sub>2</sub> only, <b>given</b> the eigenpairs of the current Laplacian: 261&nbsp;&micro;s at N=500 against 23.8&nbsp;ms for a full <code>eigh</code>. Refreshing all eigenvalues costs 13.3&nbsp;ms, and updating the eigenvector basis is O(N&sup2;) or worse, so the O(N) claim covers the root-finding step only. At N=6 interpreted Python is slower than LAPACK (36 vs 19&nbsp;&micro;s); compiled C++ takes about 64&nbsp;ns per candidate, on this host rather than an ESP32.</p>
+<figure><img src="results/photo3_runtime_scaling.png" alt="Runtime scaling"></figure>
+<h3>4. Does λ<sub>2</sub> predict voltage?</h3>
+<p>Monte Carlo: every single-edge fault (e13,e24,e35,e46) with 200 random pump loads (2-10 A) each, 5,600 ODE runs across seven controllers. The post-closure λ<sub>2</sub> against final steady-state V<sub>5</sub> and V<sub>6</sub>, with Pearson r, R<sup>2</sup> and Spearman ρ (within one fault the curves are monotone but hyperbolic, so Pearson understates them):</p>
+<table class="m"><tr><th>Scope</th><th>V<sub>5</sub></th><th>V<sub>6</sub></th></tr>
+<tr><td>Spectral, 1 tie, all faults (n=800)</td><td>r = -0.18, R&sup2; = 0.03; Spearman &rho; = -0.33</td><td>r = +0.61, R&sup2; = 0.37; Spearman &rho; = +0.59</td></tr>
+<tr><td>All closing controllers (n=4800)</td><td>r = -0.03, R&sup2; = 0.00; Spearman &rho; = +0.02</td><td>r = +0.71, R&sup2; = 0.50; Spearman &rho; = +0.80</td></tr>
+<tr><td>Spectral, unlimited ties, fault e13</td><td>r = -0.61, R&sup2; = 0.38; Spearman &rho; = -0.32</td><td>r = +0.90, R&sup2; = 0.82; Spearman &rho; = +0.94</td></tr>
+<tr><td>Spectral, unlimited ties, fault e24</td><td>r = +0.97, R&sup2; = 0.94; Spearman &rho; = +1.00</td><td>r = +0.97, R&sup2; = 0.94; Spearman &rho; = +1.00</td></tr>
+<tr><td>Spectral, unlimited ties, fault e46</td><td>r = +0.97, R&sup2; = 0.94; Spearman &rho; = +1.00</td><td>r = +0.93, R&sup2; = 0.87; Spearman &rho; = +1.00</td></tr>
+<tr><td>All closing controllers, fault e35</td><td>n/a (V<sub>5</sub> is 0 for every run)</td><td>r = +0.67, R&sup2; = 0.45; Spearman &rho; = +0.80</td></tr></table>
+<p><b>Reading.</b> λ<sub>2</sub> is a connectivity measure, not a voltage-drop model. Pooled over faults it is a weak predictor of V<sub>5</sub> and a moderate one of V<sub>6</sub>, and fault e35 islands N5 (no tie touches it) so V<sub>5</sub>=0 for every controller while λ<sub>2</sub> can still be large. Section 6 tests the quantity that does govern DC voltage drop.</p>
+<figure><img src="results/photo6_lambda2_vs_voltage.png" alt="Scatter of lambda2 versus final V5 and V6"></figure>
+<h3>5. Controller comparison at an equal budget of one tie</h3>
+<p>Earlier versions compared controllers that closed different numbers of ties, which mixes <i>which</i> tie is chosen with <i>how many</i>. Here controllers 1-4 may close exactly one tie; the last two rows are unbudgeted references. The ODE-based controllers are two different things and are labelled for what they optimise. <b>Brute-force</b> simulates each tie for 40&nbsp;ms and maximises V<sub>5</sub>+V<sub>6</sub> at the end of that window; it is a heuristic, not an upper bound. The <b>oracle</b> simulates each tie for 80&nbsp;ms and maximises the reported recovery margin min(V<sub>5</sub>/0.9V<sub>5,pre</sub>, V<sub>6</sub>/0.8V<sub>6,pre</sub>); it is the best a one-tie controller can do on the recovery metric. Recovered means final V<sub>5</sub> ≥ 90% and V<sub>6</sub> ≥ 80% of pre-fault.</p>
+<table class="m"><tr><th>Fault</th><th>Controller</th><th>V<sub>5</sub> final (V)</th><th>V<sub>6</sub> final (V)</th><th>Recovered</th><th>Ties closed</th><th>Peak tie (A)</th><th>First detection (ms)</th></tr><tr><td>e13</td><td>Legacy thermal breaker (0 ties)</td><td>0.02</td><td>5.96</td><td>0%</td><td>0.00</td><td>0.0</td><td>1.0</td></tr><tr><td>e13</td><td>Spectral, 1 tie</td><td>3.44</td><td>5.53</td><td>0%</td><td>1.00</td><td>3.5</td><td>1.0</td></tr><tr><td>e13</td><td>Random tie, 1 tie</td><td>3.47</td><td>5.61</td><td>0%</td><td>1.00</td><td>3.9</td><td>1.0</td></tr><tr><td>e13</td><td>Brute-force ODE (40 ms, V5+V6), 1 tie</td><td>6.64</td><td>5.32</td><td>0%</td><td>1.00</td><td>1.3</td><td>1.0</td></tr><tr><td>e13</td><td>Oracle (recovery metric, 80 ms), 1 tie</td><td>6.64</td><td>5.32</td><td>0%</td><td>1.00</td><td>1.3</td><td>1.0</td></tr><tr><td>e13</td><td>Spectral, unlimited (ref.)</td><td>9.07</td><td>8.41</td><td>100%</td><td>2.33</td><td>7.4</td><td>1.0</td></tr><tr><td>e13</td><td>Close all 3 ties (ref.)</td><td>8.81</td><td>9.92</td><td>100%</td><td>3.00</td><td>8.0</td><td>1.0</td></tr><tr><td>e24</td><td>Legacy thermal breaker (0 ties)</td><td>8.83</td><td>0.01</td><td>0%</td><td>0.00</td><td>0.0</td><td>1.0</td></tr><tr><td>e24</td><td>Spectral, 1 tie</td><td>6.78</td><td>5.28</td><td>0%</td><td>1.00</td><td>5.9</td><td>1.0</td></tr><tr><td>e24</td><td>Random tie, 1 tie</td><td>6.48</td><td>5.41</td><td>34%</td><td>1.00</td><td>8.0</td><td>1.0</td></tr><tr><td>e24</td><td>Brute-force ODE (40 ms, V5+V6), 1 tie</td><td>8.12</td><td>7.07</td><td>83%</td><td>1.00</td><td>8.9</td><td>1.0</td></tr><tr><td>e24</td><td>Oracle (recovery metric, 80 ms), 1 tie</td><td>8.09</td><td>7.11</td><td>83%</td><td>1.00</td><td>8.9</td><td>1.0</td></tr><tr><td>e24</td><td>Spectral, unlimited (ref.)</td><td>6.78</td><td>5.28</td><td>0%</td><td>1.00</td><td>5.9</td><td>1.0</td></tr><tr><td>e24</td><td>Close all 3 ties (ref.)</td><td>8.75</td><td>9.87</td><td>100%</td><td>3.00</td><td>8.3</td><td>1.0</td></tr><tr><td>e35</td><td>Legacy thermal breaker (0 ties)</td><td>0.00</td><td>5.88</td><td>0%</td><td>0.00</td><td>0.0</td><td>1.0</td></tr><tr><td>e35</td><td>Spectral, 1 tie</td><td>0.00</td><td>5.97</td><td>0%</td><td>1.00</td><td>5.8</td><td>1.0</td></tr><tr><td>e35</td><td>Random tie, 1 tie</td><td>0.00</td><td>7.29</td><td>0%</td><td>1.00</td><td>6.4</td><td>1.0</td></tr><tr><td>e35</td><td>Brute-force ODE (40 ms, V5+V6), 1 tie</td><td>0.00</td><td>8.62</td><td>0%</td><td>1.00</td><td>8.3</td><td>1.0</td></tr><tr><td>e35</td><td>Oracle (recovery metric, 80 ms), 1 tie</td><td>0.00</td><td>8.62</td><td>0%</td><td>1.00</td><td>8.3</td><td>1.0</td></tr><tr><td>e35</td><td>Spectral, unlimited (ref.)</td><td>0.00</td><td>8.27</td><td>0%</td><td>1.44</td><td>6.1</td><td>1.0</td></tr><tr><td>e35</td><td>Close all 3 ties (ref.)</td><td>0.00</td><td>10.31</td><td>0%</td><td>3.00</td><td>7.6</td><td>1.0</td></tr><tr><td>e46</td><td>Legacy thermal breaker (0 ties)</td><td>8.83</td><td>-0.02</td><td>0%</td><td>0.00</td><td>0.0</td><td>1.0</td></tr><tr><td>e46</td><td>Spectral, 1 tie</td><td>8.85</td><td>-0.02</td><td>0%</td><td>1.00</td><td>1.5</td><td>1.0</td></tr><tr><td>e46</td><td>Random tie, 1 tie</td><td>7.46</td><td>1.26</td><td>0%</td><td>1.00</td><td>4.5</td><td>1.0</td></tr><tr><td>e46</td><td>Brute-force ODE (40 ms, V5+V6), 1 tie</td><td>8.01</td><td>3.80</td><td>0%</td><td>1.00</td><td>5.2</td><td>1.0</td></tr><tr><td>e46</td><td>Oracle (recovery metric, 80 ms), 1 tie</td><td>3.39</td><td>3.84</td><td>0%</td><td>1.00</td><td>11.6</td><td>1.0</td></tr><tr><td>e46</td><td>Spectral, unlimited (ref.)</td><td>8.14</td><td>9.10</td><td>68%</td><td>2.69</td><td>14.8</td><td>1.0</td></tr><tr><td>e46</td><td>Close all 3 ties (ref.)</td><td>8.86</td><td>9.92</td><td>100%</td><td>3.00</td><td>12.8</td><td>1.0</td></tr></table>
+<p><b>Reading.</b> With one tie, the oracle recovers 83% of e24 runs and nothing on e13, e35 or e46: those faults cannot be recovered by a single tie in this plant. On e24 the spectral selector recovers 0% against 34% for a random tie and 83% for brute-force and the oracle. The reason is structural: after e24 opens, T34 and T36 are exactly symmetric in the graph, λ<sub>2</sub> cannot separate them, and the list-order tie-break always picks T34, which the ODE shows is the worse physical choice. Letting the spectral controller close more ties does not help on e24 (0%) because λ<sub>2</sub> passes its threshold after the first tie and the controller stops. It does help on e13 (100%) and e46 (68%), by closing 2.3 and 2.7 ties on average, as does closing all three (100% on e24), at the price of the largest simultaneous inrush. The oracle maximises the worst margin, so where no single tie can recover it may give up one bus to help the other (e46: V<sub>5</sub> 3.4 V for V<sub>6</sub> 3.8 V); its recovered fraction is still the maximum possible with one tie. The previous version's comparison of brute-force (0% on e46) with spectral (68%) was this confound.</p>
+<p><b>Detection times.</b> An earlier table reported mean detection times of 1.1, 5.9 and 10.2 ms for different controllers on the same faults. That was a logging artefact: the code kept the <i>latest</i> detector latch, and controllers that act re-latch later when their own tie closure moves the currents. It now records the first detection at or after the fault. Check: with a shared noise seed per fault and load, the first detection is identical across all seven controllers in 799 of 799 fault/load groups, no run was missed, there were 0 false detections before the fault, and the mean is 1.0 ms (one control tick).</p>
+<figure><img src="results/photo7_controller_baselines.png" alt="Controller comparison at equal one-tie budget"></figure>
+<h3>6. Scaled testbed: where selection matters, and the physically correct objective</h3>
+<p>The 6-node plant has only three ties, so selection hardly matters. This testbed has 24 and 30 nodes (4 and 5 radial feeders of six nodes, a closed backbone ring, 20 and 24 standby ties). A random line is severed, a budget of k ties may be closed, and the outcome is the exact DC steady state (a linear solve; there is no ODE here). 300 random fault and load scenarios per size. Recovered means a node's voltage is at least 90% of its pre-fault value; the oracle is exhaustive over all C(M, k) tie sets. DC voltage drop is governed by the inverse of the grounded Laplacian, so two Sherman-Morrison greedy selectors are added: <b>R<sub>eff</sub></b> minimises Σ<sub>i</sub> (L<sub>g</sub><sup>-1</sup>)<sub>ii</sub>, the effective resistance of every node to the sources (it knows topology and sources, not loads); <b>voltage</b> maximises the predicted recovered-node count using V' = V − w·Za·(aᵀV) / (1 + w·aᵀZa) (it also knows the loads, and for k=1 it is exact).</p>
+<table class="m"><tr><th>N=24</th><th>k=1: recovered / optimal</th><th>k=2: recovered / optimal</th><th>k=3: recovered / optimal</th></tr><tr><td>none</td><td>57.2% / -</td><td>57.2% / -</td><td>57.2% / -</td></tr><tr><td>random</td><td>73.9% / 25%</td><td>80.7% / 14%</td><td>88.0% / 19%</td></tr><tr><td>spectral (greedy lambda_2)</td><td>94.9% / 66%</td><td>95.1% / 30%</td><td>95.2% / 26%</td></tr><tr><td>Sherman-Morrison R_eff</td><td>94.3% / 52%</td><td>96.0% / 36%</td><td>97.9% / 56%</td></tr><tr><td>Sherman-Morrison voltage</td><td>96.4% / 100%</td><td>97.9% / 77%</td><td>99.3% / 87%</td></tr><tr><td>oracle (exhaustive)</td><td>96.4% / 100%</td><td>98.9% / 100%</td><td>99.8% / 100%</td></tr><tr><td>all ties (unbudgeted)</td><td>100.0% / -</td><td>100.0% / -</td><td>100.0% / -</td></tr></table><table class="m"><tr><th>N=30</th><th>k=1: recovered / optimal</th><th>k=2: recovered / optimal</th><th>k=3: recovered / optimal</th></tr><tr><td>none</td><td>67.5% / -</td><td>67.5% / -</td><td>67.5% / -</td></tr><tr><td>random</td><td>78.1% / 10%</td><td>84.6% / 9%</td><td>88.9% / 7%</td></tr><tr><td>spectral (greedy lambda_2)</td><td>91.9% / 37%</td><td>95.4% / 25%</td><td>95.2% / 9%</td></tr><tr><td>Sherman-Morrison R_eff</td><td>95.3% / 39%</td><td>96.0% / 21%</td><td>96.5% / 16%</td></tr><tr><td>Sherman-Morrison voltage</td><td>97.8% / 100%</td><td>98.6% / 92%</td><td>99.5% / 98%</td></tr><tr><td>oracle (exhaustive)</td><td>97.8% / 100%</td><td>98.9% / 100%</td><td>99.6% / 100%</td></tr><tr><td>all ties (unbudgeted)</td><td>99.9% / -</td><td>99.9% / -</td><td>99.9% / -</td></tr></table>
+<p><b>Reading.</b> Selection does matter here: a random tie recovers 74% / 78% of nodes at k=1 (N=24 / 30) against 96% / 98% for the oracle, and greedy λ<sub>2</sub> reaches 95% / 92%, clearly above random and close to the oracle. Most of that gain comes from the rule that prefers ties joining the islanded subtree; λ<sub>2</sub> ranks the remaining candidates poorly. Across the candidate ties of one scenario, the within-scenario Spearman correlation between λ<sub>2,new</sub> and the resulting mean voltage is only 0.31 / 0.25, while the effective-resistance score reaches 0.85 / 0.71. The R<sub>eff</sub> greedy beats the λ<sub>2</sub> greedy at k=1 on N=30 and at larger k on both sizes, and the load-aware Sherman-Morrison selector matches the oracle at k=1 and stays within about a point of it at k=2,3. So the rank-one machinery is useful, but the objective that tracks voltage is effective resistance (or the voltage model), not λ<sub>2</sub>.</p>
+<p><b>Runtime at this size.</b> Scoring all 20 candidate ties took 662&nbsp;&micro;s with the Python secular solver against 779&nbsp;&micro;s for a full <code>eigh</code> per candidate at N=24, and 80&nbsp;&micro;s for the Sherman-Morrison effective-resistance score. At N of 24-30 the secular step has no practical advantage in interpreted Python; the O(N) benefit in section 3 appears only for much larger graphs, and the per-step eigenvector refresh remains O(N&sup2;) or worse.</p>
+<figure><img src="results/photo10_scaled_testbed.png" alt="Scaled testbed: recovered nodes and optimality rate per controller and budget"></figure>
+</div>
+
+<div class="sec" id="log"><h2>Engineering iterations log</h2>
+<div class="log f"><b>v1: Newton bracket stall.</b> Plain Newton on f(λ) crawls near its poles and a convergence test placed after the bracket update rejected valid steps. <b>433 of 1,000</b> float32 trials hit the 12-iteration cap (maximum error 0.11). <b>Change:</b> Newton on the pole-scaled g(λ) = (λ − p<sub>a</sub>)(p<sub>b</sub> − λ) f(λ) with the convergence test before the bracket update, a bisection safeguard, deflation of c<sub>k</sub>≈0 and merging of near-degenerate poles. <b>Result:</b> 0 cap hits in the same trials, 3.38 iterations on average (panel a below). A later float32 tolerance fix (absolute 1e-6 is below float resolution once λ&gt;4) was found by the disconnected suite.</div>
+<div class="log f"><b>v2: RK4 stiffness, then backward Euler.</b> Explicit RK4 at 0.1 ms is stable at R<sub>ij</sub>=1.0 Ω (hλ<sub>max</sub>=2.61) but diverges at 0.1 Ω with a closed tie (hλ<sub>max</sub>=4.96, above the RK4 limit 2.78). Sub-stepping hid the problem without removing it. <b>Change:</b> L-stable backward Euler, with the pump inductor eliminated analytically and the diode resolved by an active-set pass. <b>Validation:</b> the error against a 40-sub-step reference falls from 0.164 V (1 sub-step) to 0.005 V (20), roughly first order (panels b and c). <b>At the default 5 sub-steps</b> the maximum voltage error against the 40-sub-step reference is 0.035 V over 100 ms (0.016 V on V<sub>5</sub>/V<sub>6</sub> after the event); the peak tie current is 6.70 A against 6.78 A (an underestimate of 1.1%) and the V<sub>6</sub> minimum 4.375 V against 4.361 V. The reference itself carries roughly one eighth of that error. Reported peak currents and minima therefore carry about 1% step-size error.</div>
+<div class="log g"><b>v3: instant closure inrush, then soft start.</b> A tie closing across a voltage mismatch drew <b>47.7 A</b> through a 12 S tie. <b>Change:</b> the tie conductance ramps from 0 to 12 S over a soft-start time. <b>Result:</b> peak 12.1 A at 0.25 ms, 6.7 A at 1 ms, 5.3 A at 2 ms, with the same final voltages. A freewheel diode across the pump inductor limits the kickback: minimum V<sub>6</sub> -3.77 V without it, -0.73 V with it (a diode forward drop). Fault detection is autonomous: a current-derivative jump or a collapse of λ<sub>2</sub> arms the controller, replacing the oracle arm time. Detection took +1.0 ms in the baseline case with 0 false detections.</div>
+<figure><img src="results/photo9_iterations_log.png" alt="Validation of v1 and v2"></figure>
+<figure><img src="results/photo8_softstart_inrush.png" alt="Soft-start inrush and freewheel diode"></figure>
+<p><b>C++ audit.</b> The Jacobi eigensolver now exits on a relative Frobenius threshold and logs its sweep count: mean 4.02 sweeps on 1,000 Laplacians, 4 at most on the disconnected suite. The old absolute float32 exit never reached the 30-sweep cap on these matrices (0 trials) and gave identical eigenvalue error (6.2e-05) on them, so no premature exit was found; on 1e-4-scaled matrices both exits gave 5.1e-06 relative error. The relative threshold was kept because it is scale-free. The dead <code>s[]</code>/<code>row[]</code> code in <code>nsub_for</code> was removed together with the RK4 integrator.</p>
+</div>
+
+<div class="sec" id="related"><h2>Related work</h2>
+<p>J. R. Bunch, C. P. Nielsen and D. C. Sorensen (1978), "Rank-one modification of the symmetric eigenproblem", <i>Numerische Mathematik</i> 31(1):31-48, <a href="https://doi.org/10.1007/BF01396012">doi:10.1007/BF01396012</a>. The secular equation used here to update eigenvalues after a rank-one change.</p>
+<p>A. Ghosh and S. Boyd (2006), "Growing well-connected graphs", <i>Proceedings of the IEEE Conference on Decision and Control</i>, pp. 6605-6611. Algebraic connectivity maximisation by adding edges; here the candidate set is the three standby ties and the exact update replaces a heuristic.</p>
+<h2 style="margin-top:22px">Specification findings</h2>
+<p>With R<sub>ij</sub>=1.0 Ω the line drops alone hold V<sub>5</sub> at 8.83 V before any fault and the pump bus cannot exceed about 4.8 V after recovery, so the 11 V targets are not reachable with those lines; 0.1 Ω gives 11.34 V. The four active edges form two feeders, so λ<sub>2</sub>=0 at nominal. The legacy breaker does not black out the clinic bus in these runs.</p>
+<p class="dim">Reproduce: <code>python3 src/verify_spectral_solver.py --out results</code> (numpy, scipy, matplotlib, pandas, g++). Latencies are host CPU time, not an ESP32-S3.</p></div>
+<div class="sec" id="about"><h2>How this was made</h2>
+<p>I came up with the project and built it myself, including the website. The core idea, the mathematics and the control approach are mine. I used an AI assistant (Claude, by Anthropic) to polish the work afterwards: it cleaned up and reformatted the code and helped with the design of the website.</p>
+<table class="m">
+<tr><th style="text-align:left">Part</th><th style="text-align:left">Who did it</th></tr>
+<tr><td style="text-align:left">Core idea and the mathematics</td><td style="text-align:left">Ritwik Kumar (me)</td></tr>
+<tr><td style="text-align:left">The project and the website</td><td style="text-align:left">Ritwik Kumar (me)</td></tr>
+<tr><td style="text-align:left">Code polish (formatting, naming, comments)</td><td style="text-align:left">AI assistant (Claude)</td></tr>
+<tr><td style="text-align:left">Website design polish</td><td style="text-align:left">AI assistant (Claude)</td></tr>
+</table>
+</div>
+</div></body></html>

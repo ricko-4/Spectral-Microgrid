@@ -1,0 +1,4902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spectral Tie-Line Selection</title>
+<style>:root {
+  --line: #bbb;
+  --muted: #666;
+  --blue: #1d4ed8;
+  --red: #dc2626;
+  --green: #059669;
+  --purple: #7c3aed;
+  --rule: 1px solid #bbb;
+  --card: #fff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+  font: 14px/1.5 Arial, Helvetica, sans-serif;
+  color: #111;
+  background: #fff;
+}
+
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+h3 { font-size: 15px; margin: 0 0 6px; }
+p { margin: 6px 0; }
+a { color: #1d4ed8; }
+.dim { color: var(--muted); }
+
+.banner { border-bottom: 1px solid var(--line); margin-bottom: 12px; text-align: center; }
+.banner .sub { margin: 0 0 4px; color: var(--muted); }
+.banner .by { margin: 0 0 10px; font-size: 13px; }
+
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-bottom: 10px; }
+.tabs a { padding: 3px 8px; }
+.tabs button.on { background: #111; color: #fff; }
+
+.page { min-height: 60vh; }
+.pane { display: none; }
+.pane.on { display: block; }
+
+.row { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; margin-bottom: 16px; }
+.col { min-width: 0; }
+.c12 { grid-column: span 12; }
+.c8 { grid-column: span 8; }
+.c7 { grid-column: span 7; }
+.c6 { grid-column: span 6; }
+.c5 { grid-column: span 5; }
+.c4 { grid-column: span 4; }
+.c3 { grid-column: span 3; }
+
+.card { border: 1px solid var(--line); padding: 8px 10px; margin-bottom: 12px; }
+
+button, select, input[type=number] { font: inherit; padding: 2px 8px; }
+button { cursor: pointer; }
+button.on { background: #111; color: #fff; }
+button.warn { color: var(--red); }
+
+.ctl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.k { display: inline-block; min-width: 8ch; font-weight: bold; }
+.sl { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 20px; margin: 8px 0; }
+.sl label { display: block; }
+input[type=range] { width: 100%; }
+
+canvas { display: block; width: 100%; background: #fff; border: 1px solid var(--line); }
+.t { font-weight: bold; margin: 0 0 4px; }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 8px 0; }
+.stats span { display: block; color: var(--muted); font-size: 12px; }
+.stats b { font-size: 16px; }
+
+#msg { min-height: 1.5em; color: var(--red); margin-top: 6px; }
+#log { font: 12px monospace; max-height: 110px; overflow: auto; margin-top: 8px; padding: 4px 6px; border: 1px solid var(--line); }
+
+table.m { border-collapse: collapse; width: 100%; }
+table.m th, table.m td { border: 1px solid var(--line); padding: 4px 8px; text-align: right; }
+table.m th { background: #f0f0f0; }
+table.m td.off { color: #999; background: #f6f6f6; }
+
+.tag { border: 1px solid var(--line); padding: 0 5px; font-family: monospace; }
+
+pre { margin: 0; overflow: auto; max-height: 72vh; padding: 10px; font: 12px/1.45 monospace; background: #f6f6f6; border: 1px solid var(--line); }
+code { font-family: monospace; }
+
+figure { margin: 0 0 16px; }
+figure img { width: 100%; height: auto; display: block; border: 1px solid var(--line); }
+figcaption { font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+.sw { display: inline-block; width: 10px; height: 10px; margin-right: 4px; }
+
+footer { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 10px; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 767px) {
+  .row { display: block; }
+  .col { margin-bottom: 12px; }
+}
+</style>
+
+</head>
+<body>
+<div class="banner">
+  <h1>Spectral Tie-Line Selection</h1>
+  <p class="sub">6-node DC microgrid, tie-line selection using &lambda;<sub>2</sub>.</p>
+  <p class="by">Made by Ritwik Kumar</p>
+  <div class="tabs" role="tablist">
+    <button class="on" data-tab="sim">Simulator</button>
+    <button data-tab="lap">Laplacian</button>
+    <button data-tab="code">Source</button>
+    <a href="portfolio.html">Benchmarks</a>
+  </div>
+</div>
+<div class="page">
+
+<section class="pane on" id="p-sim">
+  <div class="row"><div class="col c12">
+    <div class="ctl"><span class="k">Controller</span>
+      <button id="m1" class="on" title="spectral tie-line selection">Spectral</button>
+      <button id="m0" title="thermal breaker only">Legacy thermal breaker</button>
+      <button id="m2" title="close one random standby tie">Random tie</button>
+      <button id="m3" title="close every standby tie">Close all ties</button>
+      <button id="m4" title="forward-simulate each tie for 40 ms and keep the highest V5+V6; a heuristic, not an upper bound">Brute-force (40 ms V₅+V₆)</button>
+      <button id="m5" title="forward-simulate each tie for 80 ms and keep the best recovery margin: the recovery-metric oracle">Oracle (recovery metric)</button>
+      <label style="font-size:13px">&nbsp;tie budget <select id="selBudget"><option value="1">1 tie</option><option value="2">2 ties</option><option value="99" selected>unlimited</option></select></label></div>
+    <div class="ctl"><span class="k">Events</span>
+      <button id="bPump">Start pump (locked rotor)</button>
+      <select id="selFault" aria-label="line to sever"><option value="1">e24</option><option value="0">e13</option><option value="2">e35</option><option value="3">e46</option></select>
+      <button id="bSever" class="warn">Sever line</button>
+      <button id="bBoth" class="warn">Pump running + sever</button>
+      <button id="bReset">Reset</button><button id="bPause">Pause</button></div>
+    <div class="sl">
+      <div><label>λ<sub>2,crit</sub> = <b id="vCrit">0.50</b> &nbsp; release = <b id="vRel">0.65</b></label><input id="sCrit" type="range" min="0.2" max="0.9" step="0.01" value="0.5"></div>
+      <div><label>Pump locked-rotor current I<sub>lr</sub> = <b id="vSurge">6.67 A</b> &nbsp; R<sub>p</sub> = V<sub>nom</sub> / I<sub>lr</sub> = <b id="vRp">1.80 &Omega;</b></label><input id="sSurge" type="range" min="2" max="10" step="0.001" value="6.667"></div>
+      <div><label>Tie soft-start ramp = <b id="vRamp">1.0 ms</b> (0 = instant)</label><input id="sRamp" type="range" min="0" max="2" step="0.25" value="1"></div>
+      <div><label>Fault detector |ΔI/Δt| threshold = <b id="vDidt">1.0 A/ms</b></label><input id="sDidt" type="range" min="0.2" max="3" step="0.1" value="1"></div>
+      <div><label>Simulation speed = <b id="vSpeed">0.20x</b></label><input id="sSpeed" type="range" min="0.1" max="1" step="0.05" value="0.2"></div>
+      <div><label>R<sub>ij</sub> <select id="selR"><option value="1.0">1.0 &Omega; (spec)</option><option value="0.1">0.1 &Omega; (variant)</option></select>
+        &nbsp;<label style="display:inline"><input type="checkbox" id="chkDiode" checked> freewheel diode on pump inductor</label></label></div>
+    </div>
+    <div id="msg"></div>
+  </div></div>
+  <div class="row">
+    <div class="col c6"><div class="t">Topology: line colour = |I| / I<sub>max</sub>, node fill = Fiedler vector u<sub>2</sub></div><canvas id="cTopo"></canvas><div id="log"></div></div>
+    <div class="col c6">
+      <div class="t"><span class="sw" style="background:#1D4ED8"></span>V<sub>5</sub> clinic bus &nbsp; <span class="sw" style="background:#DC2626"></span>V<sub>6</sub> pump bus [V]</div><canvas id="cV"></canvas>
+      <div class="t" style="margin-top:12px"><span class="sw" style="background:#7C3AED"></span>λ<sub>2</sub>(t) vs. λ<sub>2,crit</sub> [S]</div><canvas id="cL"></canvas>
+      <div class="t" style="margin-top:12px">Pump-inductor current I<sub>p</sub>(t) [A] and controller latency [µs, this browser]</div><canvas id="cT"></canvas>
+    </div>
+  </div>
+  <div class="stats">
+    <div><span>t</span><b id="sT">0.0 ms</b></div><div><span>λ₂</span><b id="sL">-</b></div>
+    <div><span>V₅ clinic</span><b id="sV5">-</b></div><div><span>V₆ pump bus</span><b id="sV6">-</b></div>
+    <div><span>Iₚ pump inductor</span><b id="sIp">-</b></div><div><span>Fault detector</span><b id="sDet">idle</b></div>
+    <div><span>Closed ties</span><b id="sTie">none</b></div><div><span>Newton iters</span><b id="sIt">-</b></div>
+    <div><span>Tick latency</span><b id="sLat">-</b></div>
+  </div>
+  <div class="row">
+    <div class="col c6">
+      <h2>Controller</h2>
+      <p class="dim">Every 1 ms tick the controller reads noisy branch currents (σ<sub>I</sub>=8 mA), forms headroom weights and the Laplacian over the nodes that can still be connected:</p>
+      <pre>w_ij = (Vnom / R_ij) * max(0, 1 - (I_ij / Imax)^2)
+L = D - W</pre>
+      <p class="dim">A fault is detected autonomously: a jump |ΔI<sub>ij</sub>/Δt| above threshold on any line, or λ<sub>2</sub> dropping below half its recent maximum. While latched and λ<sub>2</sub>&lt;λ<sub>2,crit</sub>, each open tie e=(p,q) with a<sub>e</sub> = e<sub>p</sub> − e<sub>q</sub> and Δ w=12 S is scored through the secular equation (Bunch, Nielsen and Sorensen, 1978). Ties that join two components are preferred, then the largest λ<sub>2,new</sub>:</p>
+      <pre>f(λ) = 1 + Δw * sum_k (u_k·a_e)^2 / (λ_k - λ) = 0</pre>
+    </div>
+    <div class="col c6">
+      <h2>Notes</h2>
+      <p class="dim">The two feeders (N1-N3-N5 and N2-N4-N6) are not connected at nominal, so λ<sub>2</sub> = 0 until a tie closes. With R<sub>ij</sub> = 1.0 Ω, V<sub>5</sub> sits near 8.8 V even without a fault.</p>
+      <p class="dim">If e35 is cut, N5 is isolated and no controller can bring V<sub>5</sub> back.</p>
+    </div>
+  </div>
+</section>
+
+<section class="pane" id="p-lap">
+  <div class="row">
+    <div class="col c7">
+      <h2>Weighted Laplacian L=D-W (6×6, siemens), live</h2>
+      <table class="m" id="tL"></table>
+      <p class="dim">Rows and columns of nodes with no closed edge and no reachable standby tie are excluded from the controller's matrix (grey). Open edges have w=0; an overloaded line has w→0.</p>
+    </div>
+    <div class="col c5">
+      <h2>Edge weights</h2><table class="m" id="tW"></table>
+    </div>
+  </div>
+  <div class="row">
+    <div class="col c6"><h2>Eigenvalues of the controller graph</h2><table class="m" id="tE"></table>
+      <p class="dim">λ<sub>1</sub>=0 always; every further zero is one more disconnected component.</p></div>
+    <div class="col c6"><h2>Secular scoring of each open tie, live</h2><table class="m" id="tC"></table>
+      <p class="dim">Computed on every refresh by the same function the controller uses; Δ w=12 S.</p></div>
+  </div>
+</section>
+
+<section class="pane" id="p-code">
+  <div class="row"><div class="col c12">
+    <div class="ctl"><span class="k">File</span>
+      <button id="fCpp" class="on">solver.cpp</button><button id="fPy">verify_spectral_solver.py</button><button id="fJs">engine.js</button>
+      <span class="mono dim" id="fInfo" style="font-size:12px"></span></div>
+    <pre><code id="codeView"></code></pre>
+  </div></div>
+</section>
+
+</div>
+<div class="card" style="margin-top:20px">
+<h2>How this was made</h2>
+<p>I came up with the project and built it myself, including the website. The core idea, the mathematics and the control approach are mine. I used an AI assistant (Claude, by Anthropic) to polish the work afterwards: it cleaned up and reformatted the code and helped with the design of the website.</p>
+<table class="m">
+<tr><th style="text-align:left">Part</th><th style="text-align:left">Who did it</th></tr>
+<tr><td style="text-align:left">Core idea and the mathematics</td><td style="text-align:left">Ritwik Kumar (me)</td></tr>
+<tr><td style="text-align:left">The project and the website</td><td style="text-align:left">Ritwik Kumar (me)</td></tr>
+<tr><td style="text-align:left">Code polish (formatting, naming, comments)</td><td style="text-align:left">AI assistant (Claude)</td></tr>
+<tr><td style="text-align:left">Website design polish</td><td style="text-align:left">AI assistant (Claude)</td></tr>
+</table>
+</div>
+<footer>Made by Ritwik Kumar. Spectral Tie-Line Selection. Related work: Bunch, Nielsen &amp; Sorensen (1978), <i>Numerische Mathematik</i> 31(1):31-48; Ghosh &amp; Boyd (2006), "Growing well-connected graphs", <i>Proc. IEEE CDC</i>, 6605-6611.</footer>
+
+<script type="text/plain" id="src-cpp">// solver.cpp - spectral tie-line selection for a 6-node DC microgrid.
+// Rank-one secular lambda_2 solver, backward-Euler plant, controllers, benchmarks.
+// No dependencies.
+//
+// build:  g++ -O2 -std=c++17 -o solver solver.cpp
+//         add -DCTRL_DOUBLE to run the controller in double instead of float
+//
+// commands:
+//   ./solver bench                  accuracy/iteration/latency benchmark (JSON)
+//   ./solver secbatch < cases.txt   lambda_2 for Laplacians read from stdin
+//   ./solver transient [options]    100 ms fault transient, CSV on stdout
+//   ./solver sweep [options]        every single-edge fault x random pump loads x controllers
+//
+// transient / sweep options (default in brackets):
+//   --mode 0..5      0 thermal breaker, 1 spectral, 2 random tie, 3 close all,
+//                    4 brute force (40 ms V5+V6), 5 oracle (80 ms)       [1]
+//   --budget K       max ties a controller may close                     [unlimited]
+//   --scen 0|1|2     0 pump starts at t_f, 1 pump already running when
+//                    the line faults, 2 pump starts at t_f, fault 5 ms later [1]
+//   --fault 0..3     which line fails: e13 e24 e35 e46                   [1]
+//   --rline R        line resistance, ohm                                [1.0]
+//   --isurge A       pump locked-rotor current (6.6667 A is 1.8 ohm)      [6.6667]
+//   --ramp MS        tie soft-start ramp, 0 = instant                    [1.0]
+//   --diode 0|1      freewheel diode across the pump inductor            [1]
+//   --didt A_PER_MS  fault detector di/dt threshold                      [1.0]
+//   --crit X         lambda_2 threshold                                  [0.50]
+//   --noise 0|1      current sensor noise, sigma = 8 mA                  [1]
+//   --nsub N         backward-Euler sub-steps per 0.1 ms step            [5]
+//   --n N --seed S   sweep only: loads per fault, RNG seed
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#ifdef CTRL_DOUBLE
+typedef double real;
+#else
+typedef float real;
+#endif
+
+static const int NMAX = 6;
+
+// ================================================================ cyclic Jacobi eigensolver (n <= 6)
+// Convergence: sum of squared off-diagonals <= tol * ||A||_F^2 (relative; an absolute threshold exits
+// prematurely on small-weight matrices and never fires on large ones -- see the sweep audit in `bench`).
+// g_jacobi_sweeps logs the count.
+static int g_jacobi_sweeps = 0;
+static bool g_jacobi_abs_legacy =
+    false; // bench only: the original absolute 1e-14 (float) / 1e-26 (double) exit test
+template <typename T> static void eig_sym(int n, T A[NMAX][NMAX], T lam[NMAX], T U[NMAX][NMAX]) {
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            U[i][j] = (i == j) ? T(1) : T(0);
+    T frob2 = 0;
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            frob2 += A[i][j] * A[i][j];
+    const T rel = T(sizeof(T) == 4 ? 1e-13 : 1e-30);
+    int sweep = 0;
+    for (; sweep < 30; sweep++) {
+        T off = 0;
+        for (int p = 0; p < n; p++)
+            for (int q = p + 1; q < n; q++)
+                off += A[p][q] * A[p][q];
+        if (g_jacobi_abs_legacy ? (off < T(sizeof(T) == 4 ? 1e-14 : 1e-26)) : (off <= rel * frob2))
+            break;
+        for (int p = 0; p < n - 1; p++)
+            for (int q = p + 1; q < n; q++) {
+                if (std::fabs(A[p][q]) < T(1e-30))
+                    continue;
+                T theta = (A[q][q] - A[p][p]) / (T(2) * A[p][q]);
+                T t = (theta >= 0 ? T(1) : T(-1)) / (std::fabs(theta) + std::sqrt(theta * theta + T(1)));
+                T c = T(1) / std::sqrt(t * t + T(1)), s = t * c;
+                for (int k = 0; k < n; k++) {
+                    T akp = A[k][p], akq = A[k][q];
+                    A[k][p] = c * akp - s * akq;
+                    A[k][q] = s * akp + c * akq;
+                }
+                for (int k = 0; k < n; k++) {
+                    T apk = A[p][k], aqk = A[q][k];
+                    A[p][k] = c * apk - s * aqk;
+                    A[q][k] = s * apk + c * aqk;
+                }
+                for (int k = 0; k < n; k++) {
+                    T ukp = U[k][p], ukq = U[k][q];
+                    U[k][p] = c * ukp - s * ukq;
+                    U[k][q] = s * ukp + c * ukq;
+                }
+            }
+    }
+    g_jacobi_sweeps = sweep;
+    int idx[NMAX];
+    for (int i = 0; i < n; i++)
+        idx[i] = i;
+    std::sort(idx, idx + n, [&](int a, int b) { return A[a][a] < A[b][b]; });
+    T Us[NMAX][NMAX];
+    for (int k = 0; k < n; k++) {
+        lam[k] = A[idx[k]][idx[k]];
+        for (int i = 0; i < n; i++)
+            Us[i][k] = U[i][idx[k]];
+    }
+    for (int i = 0; i < n; i++)
+        for (int k = 0; k < n; k++)
+            U[i][k] = Us[i][k];
+}
+
+// ================================================================ rank-one secular solver (v3)
+// New second-smallest eigenvalue of  L + dw a a^T,  given eigenpairs of L (lam ascending) and c[k] = (u_k^T
+// a)^2. Roots of f(x) = 1 + dw sum_k c_k/(lam_k - x) (Bunch-Nielsen-Sorensen 1978) are found by safeguarded
+// Newton on the pole-scaled function g = [A][B] f (A = x - p_a, B = p_b - x for the bracketing poles); Newton
+// convergence is tested BEFORE the bracket update.  Valid for a disconnected L as well: the sum runs over all
+// k with c_k > 0, eigenvalues with c_k ~ 0 are deflated, near-degenerate poles are merged, lambda_2,new = 2nd
+// smallest of {deflated} U {root_1, root_2}.
+template <typename T>
+static T secular_lambda2(int n, const T lam[NMAX], const T c[NMAX], T dw, int &iters, T tol = T(1e-6),
+                         int maxit = 12) {
+    iters = 0;
+    if (sizeof(T) == 4)
+        tol = std::max(
+            tol, T(6e-7) * (T(1) + lam[n - 1])); // float32 cannot resolve an absolute 1e-6 once lambda >~ 4
+    const T ctol = T(sizeof(T) == 4 ? 1e-9 : 1e-14);
+    T d[NMAX];
+    int nd = 0;
+    T p[NMAX], pc[NMAX];
+    int r = 0;
+    T csum = 0;
+    const T tolc = T(sizeof(T) == 4 ? 1e-5 : 1e-10) * (T(1) + lam[n - 1]);
+    for (int k = 0; k < n; k++) {
+        if (c[k] > ctol) {
+            csum += c[k];
+            if (r > 0 && lam[k] - p[r - 1] <= tolc) {
+                p[r - 1] = (p[r - 1] * pc[r - 1] + lam[k] * c[k]) / (pc[r - 1] + c[k]);
+                pc[r - 1] += c[k];
+                d[nd++] = p[r - 1];
+            } else {
+                p[r] = lam[k];
+                pc[r] = c[k];
+                r++;
+            }
+        } else
+            d[nd++] = lam[k];
+    }
+    for (int i = 1; i < nd; i++) {
+        T v = d[i];
+        int j = i - 1;
+        while (j >= 0 && d[j] > v) {
+            d[j + 1] = d[j];
+            j--;
+        }
+        d[j + 1] = v;
+    }
+    if (r == 0 || dw == T(0))
+        return n >= 2 ? (nd >= 2 ? d[1] : lam[1]) : T(0);
+    auto root = [&](int j) -> T {
+        T lo, hi;
+        int ia, ib;
+        if (dw > 0) {
+            ia = j;
+            ib = (j + 1 < r) ? j + 1 : -1;
+            lo = p[j];
+            hi = (ib >= 0) ? p[ib] : p[r - 1] + dw * csum;
+        } else {
+            ia = (j > 0) ? j - 1 : -1;
+            ib = j;
+            lo = (ia >= 0) ? p[ia] : T(0);
+            hi = p[j];
+        }
+        if (hi - lo <= tol)
+            return T(0.5) * (lo + hi);
+        auto g = [&](T x, T &gp) {
+            T A = (ia >= 0) ? x - p[ia] : T(1), B = (ib >= 0) ? p[ib] - x : T(1);
+            T so = 0, so2 = 0;
+            for (int k = 0; k < r; k++) {
+                if (k == ia || k == ib)
+                    continue;
+                T dd = p[k] - x;
+                so += pc[k] / dd;
+                so2 += pc[k] / (dd * dd);
+            }
+            T h = T(1) + dw * so;
+            T val = A * B * h;
+            T dA = (ia >= 0) ? T(1) : T(0), dB = (ib >= 0) ? T(-1) : T(0);
+            T der = (dA * B + A * dB) * h + A * B * dw * so2;
+            if (ia >= 0) {
+                val += -dw * pc[ia] * B;
+                der += dw * pc[ia] * (-dB);
+            }
+            if (ib >= 0) {
+                val += dw * pc[ib] * A;
+                der += dw * pc[ib] * dA;
+            }
+            gp = der;
+            return val;
+        };
+        T x = p[j] + dw * pc[j]; // Fiedler-projection (first-order) initial guess
+        if (!(x > lo && x < hi))
+            x = T(0.5) * (lo + hi);
+        for (int it = 0; it < maxit; it++) {
+            T gp, gx = g(x, gp);
+            iters++;
+            T ns = (gp != T(0)) ? gx / gp : T(0);
+            if (gp != T(0) && std::fabs(ns) <= tol && x - ns > lo && x - ns < hi) {
+                x -= ns;
+                break;
+            } // converged
+            if ((dw > 0) == (gx > 0))
+                hi = x;
+            else
+                lo = x;
+            T xn = (gp != T(0)) ? x - ns : T(0.5) * (lo + hi);
+            if (!(xn > lo && xn < hi))
+                xn = T(0.5) * (lo + hi); // safeguard -> bisection
+            x = xn;
+            if (hi - lo <= tol)
+                break;
+        }
+        return x;
+    };
+    T r1 = root(0);
+    T best[3];
+    int nb = 0;
+    for (int i = 0; i < nd && i < 2; i++)
+        best[nb++] = d[i];
+    best[nb++] = r1;
+    std::sort(best, best + nb);
+    T cand = (nb >= 2) ? best[1] : T(0);
+    if (((nd == 0) || (r1 <= d[0])) && r >= 2) {
+        T r2 = root(1);
+        T all[4];
+        int m = 0;
+        for (int i = 0; i < nd && i < 2; i++)
+            all[m++] = d[i];
+        all[m++] = r1;
+        all[m++] = r2;
+        std::sort(all, all + m);
+        cand = all[1];
+    }
+    return cand;
+}
+
+// v1, kept only so `bench` can reproduce the original failure: plain Newton on f(x) itself, convergence
+// tested AFTER the bracket update (once the bracket collapses onto a root that rounding noise has put on the
+// wrong side, the step is rejected and bisection throws the iterate away).  No pole merging.
+template <typename T>
+static T secular_lambda2_v1(int n, const T lam[NMAX], const T c[NMAX], T dw, int &iters, T tol = T(1e-6),
+                            int maxit = 12) {
+    iters = 0;
+    const T ctol = T(sizeof(T) == 4 ? 1e-9 : 1e-14);
+    T d[NMAX];
+    int nd = 0;
+    T p[NMAX], pc[NMAX];
+    int r = 0;
+    T csum = 0;
+    for (int k = 0; k < n; k++) {
+        if (c[k] > ctol) {
+            p[r] = lam[k];
+            pc[r] = c[k];
+            r++;
+            csum += c[k];
+        } else
+            d[nd++] = lam[k];
+    }
+    if (r == 0 || dw == T(0))
+        return n >= 2 ? (nd >= 2 ? d[1] : lam[1]) : T(0);
+    auto f = [&](T x, T &fp) {
+        T s = 0;
+        fp = 0;
+        for (int j = 0; j < r; j++) {
+            T dd = p[j] - x;
+            s += pc[j] / dd;
+            fp += pc[j] / (dd * dd);
+        }
+        fp *= dw;
+        return T(1) + dw * s;
+    };
+    auto root = [&](int j) -> T {
+        T lo, hi;
+        if (dw > 0) {
+            lo = p[j];
+            hi = (j + 1 < r) ? p[j + 1] : p[r - 1] + dw * csum;
+        } else {
+            lo = (j > 0) ? p[j - 1] : T(0);
+            hi = p[j];
+        }
+        if (hi - lo <= tol)
+            return T(0.5) * (lo + hi);
+        T x = p[j] + dw * pc[j];
+        if (!(x > lo && x < hi))
+            x = T(0.5) * (lo + hi);
+        for (int it = 0; it < maxit; it++) {
+            T fp, fx = f(x, fp);
+            iters++;
+            if ((dw > 0) == (fx > 0))
+                hi = x;
+            else
+                lo = x;
+            T xn = x - fx / fp;
+            if (!(xn > lo && xn < hi))
+                xn = T(0.5) * (lo + hi);
+            T step = std::fabs(xn - x);
+            x = xn;
+            if (step <= tol || hi - lo <= tol)
+                break;
+        }
+        return x;
+    };
+    T r1 = root(0);
+    T best[3];
+    int nb = 0;
+    for (int i = 0; i < nd && i < 2; i++)
+        best[nb++] = d[i];
+    best[nb++] = r1;
+    std::sort(best, best + nb);
+    T cand = (nb >= 2) ? best[1] : T(0);
+    if (((nd == 0) || (r1 <= d[0])) && r >= 2) {
+        T r2 = root(1);
+        T all[4];
+        int m = 0;
+        for (int i = 0; i < nd && i < 2; i++)
+            all[m++] = d[i];
+        all[m++] = r1;
+        all[m++] = r2;
+        std::sort(all, all + m);
+        cand = all[1];
+    }
+    return cand;
+}
+
+// ================================================================ microgrid model
+static const double VNOM = 12.0, RSRC = 0.15, CBUS = 1000e-6, RL5 = 6.0, LPUMP = 15e-3;
+static const double IMAX = 4.5, WTIE = 12.0, DT = 1e-4, TTHERM = 15e-3;
+static const double VF = 0.7, GD = 50.0;        // freewheel diode: forward drop [V], on-conductance [S]
+static const int EA[7] = {0, 1, 2, 3, 0, 2, 2}; // e13 e24 e35 e46 T14 T34 T36 (0-based nodes)
+static const int EB[7] = {2, 3, 4, 5, 3, 3, 5};
+
+struct Params {
+    double rline = 1.0, isurge = 12.0 / 1.8, crit = 0.5, release_gap = 0.15, tend = 100.0, ramp_ms = 1.0,
+           didt = 1.0, tfault = 20.0;
+    int mode = 1, scen = 1, fault = 1, nsub = 5, n = 50, budget = 99;
+    bool noise = true, diode = true;
+    uint32_t seed = 12345;
+};
+struct Plant {
+    double V[6], Ip = 0, time = 0, therm[4] = {0, 0, 0, 0}, tclose[7] = {0, 0, 0, 0, 0, 0, 0};
+    bool closed[7] = {true, true, true, true, false, false, false};
+    bool pumpOn = false;
+};
+struct Rng { // mulberry32 + Box-Muller, identical in engine.js
+    uint32_t s;
+    bool has = false;
+    double spare = 0;
+    explicit Rng(uint32_t seed) : s(seed) {
+    }
+    double u() {
+        s += 0x6D2B79F5u;
+        uint32_t t = s;
+        t = (t ^ (t >> 15)) * (t | 1u);
+        t ^= t + (t ^ (t >> 7)) * (t | 61u);
+        return double((t ^ (t >> 14))) / 4294967296.0;
+    }
+    double gauss() {
+        if (has) {
+            has = false;
+            return spare;
+        }
+        double u1 = u(), u2 = u();
+        if (u1 < 1e-12)
+            u1 = 1e-12;
+        double m = std::sqrt(-2.0 * std::log(u1));
+        spare = m * std::sin(6.283185307179586 * u2);
+        has = true;
+        return m * std::cos(6.283185307179586 * u2);
+    }
+};
+
+// conductance of edge e at time t [S]: lines 1/R, ties WTIE; a closing tie ramps 0 -> WTIE over ramp_ms (soft
+// start)
+static double gedge(const Plant &P, const Params &pr, int e, double t) {
+    if (!P.closed[e])
+        return 0.0;
+    double g = (e < 4) ? 1.0 / pr.rline : WTIE;
+    if (e >= 4 && pr.ramp_ms > 0) {
+        double f = (t - P.tclose[e]) / (pr.ramp_ms * 1e-3);
+        g *= (f < 0 ? 0 : (f > 1 ? 1 : f));
+    }
+    return g;
+}
+static void branch_currents(const Plant &P, const Params &pr, double I[7]) {
+    for (int e = 0; e < 7; e++)
+        I[e] = gedge(P, pr, e, P.time) * (P.V[EA[e]] - P.V[EB[e]]);
+}
+static void solve6(double A[6][7], double x[6]) { // Gauss-Jordan, partial pivoting
+    for (int c = 0; c < 6; c++) {
+        int p = c;
+        for (int r = c + 1; r < 6; r++)
+            if (std::fabs(A[r][c]) > std::fabs(A[p][c]))
+                p = r;
+        if (p != c)
+            for (int k = c; k < 7; k++)
+                std::swap(A[c][k], A[p][k]);
+        double dv = A[c][c];
+        for (int k = c; k < 7; k++)
+            A[c][k] /= dv;
+        for (int r = 0; r < 6; r++)
+            if (r != c) {
+                double fct = A[r][c];
+                if (fct != 0)
+                    for (int k = c; k < 7; k++)
+                        A[r][k] -= fct * A[c][k];
+            }
+    }
+    for (int i = 0; i < 6; i++)
+        x[i] = A[i][6];
+}
+// One backward-Euler step (L-stable: no step-size limit from the 12 S ties / 10 S lines).  The pump inductor
+// is eliminated analytically (Ip_new = beta V6_new + a Ip_old); the freewheel diode is a two-state element
+// resolved by an active-set pass.
+static void be_step(Plant &P, const Params &pr, double h) {
+    double te = P.time + h, g[7];
+    for (int e = 0; e < 7; e++)
+        g[e] = gedge(P, pr, e, te);
+    const double rp = VNOM / pr.isurge, Lh = LPUMP / h, beta = 1.0 / (Lh + rp), a = Lh * beta;
+    for (int pass = 0; pass < 2; pass++) {
+        const bool diodeOn = (pass == 1);
+        double A[6][7] = {};
+        for (int i = 0; i < 6; i++) {
+            A[i][i] += CBUS / h;
+            A[i][6] += CBUS / h * P.V[i];
+        }
+        for (int i = 0; i < 2; i++) {
+            A[i][i] += 1.0 / RSRC;
+            A[i][6] += VNOM / RSRC;
+        }
+        A[4][4] += 1.0 / RL5;
+        for (int e = 0; e < 7; e++)
+            if (g[e] > 0) {
+                int i = EA[e], j = EB[e];
+                A[i][i] += g[e];
+                A[j][j] += g[e];
+                A[i][j] -= g[e];
+                A[j][i] -= g[e];
+            }
+        if (P.pumpOn) {
+            A[5][5] += beta;
+            A[5][6] -= a * P.Ip;
+        }
+        if (diodeOn) {
+            A[5][5] += GD;
+            A[5][6] -= GD * VF;
+        } // diode anode on ground, cathode on N6: injects -GD (V6 + VF)
+        double x[6];
+        solve6(A, x);
+        if (!pr.diode || diodeOn || x[5] >= -VF) {
+            for (int i = 0; i < 6; i++)
+                P.V[i] = x[i];
+            if (P.pumpOn)
+                P.Ip = beta * x[5] + a * P.Ip;
+            break;
+        }
+    }
+    P.time = te;
+}
+static void thermal_breaker(Plant &P,
+                            const Params &pr) { // legacy protection, present in every mode (true current)
+    double I[7];
+    branch_currents(P, pr, I);
+    for (int e = 0; e < 4; e++) {
+        if (!P.closed[e])
+            continue;
+        if (std::fabs(I[e]) > IMAX) {
+            P.therm[e] += DT;
+            if (P.therm[e] >= TTHERM)
+                P.closed[e] = false;
+        } else
+            P.therm[e] = 0;
+    }
+}
+static void plant_step(Plant &P, const Params &pr) {
+    for (int i = 0; i < pr.nsub; i++)
+        be_step(P, pr, DT / pr.nsub);
+    thermal_breaker(P, pr);
+}
+
+// ================================================================ controller (1 kHz tick)
+struct Ctrl {
+    bool latched = false, acted = false, havePrev = false, detect = false;
+    real lam2 = 0;
+    int nIter = 0, fired = -1, hn = 0;
+    double prevIm[7] = {0, 0, 0, 0, 0, 0, 0}, tFirst = -1, vh5[50], vh6[50];
+    real hist[50];
+    int nClosed = 0, nFalse = 0, vn = 0;
+};
+struct Graph {
+    int n, map[6];
+    real lam[NMAX], U[NMAX][NMAX];
+};
+
+// Nodes in the Laplacian: every node that has a closed edge or could be reached by a standby tie.  A node
+// with neither (N2 after e24 opens, N5 after e35 opens) is physically islanded and cannot be helped by any
+// tie, so it is left out; without that exclusion lambda_2 would stay 0 forever.  Weights of a clamped
+// (overloaded) closed line stay in as w = 0.
+static void build_graph(const Params &pr, const bool closed[7], const double Im[7], Graph &G) {
+    bool act[6] = {false, false, false, false, false, false};
+    for (int e = 0; e < 7; e++)
+        if (closed[e])
+            act[EA[e]] = act[EB[e]] = true; // nodes with a closed incident edge
+    for (int e = 4; e < 7; e++)
+        if (!closed[e])
+            act[EA[e]] = act[EB[e]] = true; // nodes a standby tie can reach
+    int n = 0;
+    for (int i = 0; i < 6; i++)
+        G.map[i] = act[i] ? n++ : -1;
+    G.n = n;
+    real L[NMAX][NMAX] = {};
+    for (int e = 0; e < 7; e++) {
+        if (!closed[e])
+            continue;
+        real w;
+        if (e < 4) {
+            real x = real(Im[e] / IMAX);
+            real h = real(1) - x * x;
+            w = real(VNOM / pr.rline) * (h > 0 ? h : real(0));
+        } else
+            w = real(WTIE);
+        int i = G.map[EA[e]], j = G.map[EB[e]];
+        L[i][i] += w;
+        L[j][j] += w;
+        L[i][j] -= w;
+        L[j][i] -= w;
+    }
+    eig_sym<real>(n, L, G.lam, G.U);
+}
+
+// Selector: among open ties, prefer those that join two components (they remove a zero eigenvalue of L), then
+// the largest rank-one lambda_2,new; candidates within 1 % of the best lambda_2,new are tied and resolved by
+// list order T14, T34, T36.
+static int select_tie(const Graph &G, const bool closed[7], real lam2, int &nIter) {
+    real l2n[3];
+    bool ok[3] = {false, false, false}, joins[3] = {false, false, false};
+    const real tolz = real(sizeof(real) == 4 ? 2e-4 : 1e-7);
+    nIter = 0;
+    for (int t = 0; t < 3; t++) {
+        int e = 4 + t;
+        if (closed[e])
+            continue;
+        int p = G.map[EA[e]], q = G.map[EB[e]];
+        if (p < 0 || q < 0)
+            continue;
+        real c[NMAX], cnull = 0;
+        for (int k = 0; k < G.n; k++) {
+            real x = G.U[p][k] - G.U[q][k];
+            c[k] = x * x;
+            if (G.lam[k] < tolz)
+                cnull += c[k];
+        }
+        int it;
+        l2n[t] = secular_lambda2<real>(G.n, G.lam, c, real(WTIE), it);
+        nIter += it;
+        joins[t] = cnull > real(1e-6);
+        ok[t] = true;
+    }
+    bool anyJoin = false;
+    for (int t = 0; t < 3; t++)
+        if (ok[t] && joins[t])
+            anyJoin = true;
+    real best = -1;
+    for (int t = 0; t < 3; t++)
+        if (ok[t] && joins[t] == anyJoin && l2n[t] > best)
+            best = l2n[t];
+    if (!anyJoin && best - lam2 <= real(1e-6))
+        return -1;
+    for (int t = 0; t < 3; t++)
+        if (ok[t] && joins[t] == anyJoin && l2n[t] >= real(0.99) * best)
+            return 4 + t;
+    return -1;
+}
+
+struct World {
+    Plant P;
+    Params pr;
+    Ctrl C;
+    Rng rng, rng2;
+    long step = 0;
+    World(const Params &p) : pr(p), rng(p.seed), rng2(p.seed ^ 0x9E3779B9u) {
+    }
+};
+
+static void apply_events(World &W) {
+    const double t = W.step * 0.1, tf = W.pr.tfault;
+    if (W.pr.scen == 0 && std::fabs(t - tf) < 1e-9)
+        W.P.pumpOn = true;
+    if (W.pr.scen == 2) {
+        if (std::fabs(t - tf) < 1e-9)
+            W.P.pumpOn = true;
+        if (std::fabs(t - (tf + 5.0)) < 1e-9)
+            W.P.closed[W.pr.fault] = false;
+    }
+    if (W.pr.scen == 1 && std::fabs(t - tf) < 1e-9)
+        W.P.closed[W.pr.fault] = false;
+}
+static void settle(World &W) {
+    for (int i = 0; i < 6; i++)
+        W.P.V[i] = 0;
+    W.P.pumpOn = (W.pr.scen == 1);
+    W.P.time = 0;
+    for (int i = 0; i < 2000; i++)
+        for (int k = 0; k < W.pr.nsub; k++)
+            be_step(W.P, W.pr, DT / W.pr.nsub);
+    for (int e = 0; e < 4; e++)
+        W.P.therm[e] = 0;
+    W.P.time = 0;
+}
+// Mode 4, "brute-force ODE (40 ms V5+V6)": forward-simulate 40 ms with that tie closed, J = mean(V5 + V6)
+// over the last 2 ms. NOT the recovery metric and not a steady state, so it is a heuristic baseline, not an
+// upper bound.
+static double brute_score(const World &W, int tie) {
+    Plant Q = W.P;
+    Q.closed[tie] = true;
+    Q.tclose[tie] = Q.time;
+    double acc = 0;
+    int cnt = 0;
+    for (int s = 0; s < 400; s++) {
+        plant_step(Q, W.pr);
+        if (s >= 380) {
+            acc += Q.V[4] + Q.V[5];
+            cnt++;
+        }
+    }
+    return acc / cnt;
+}
+
+// Mode 5, "oracle (recovery metric)": forward-simulate 80 ms with that tie closed and score the reported
+// recovery margin J = min(V5/(0.9 V5_pre), V6/(0.8 V6_pre)), final voltages = mean of the last 5 ms;
+// pre-fault voltages = max of the last 50 ticks.
+static double oracle_score(const World &W, int tie, double v5pre, double v6pre) {
+    Plant Q = W.P;
+    Q.closed[tie] = true;
+    Q.tclose[tie] = Q.time;
+    double a5 = 0, a6 = 0;
+    int cnt = 0;
+    for (int s = 0; s < 800; s++) {
+        plant_step(Q, W.pr);
+        if (s >= 750) {
+            a5 += Q.V[4];
+            a6 += Q.V[5];
+            cnt++;
+        }
+    }
+    double m5 = v5pre > 0.5 ? (a5 / cnt) / (0.9 * v5pre) : 1e3,
+           m6 = v6pre > 0.5 ? (a6 / cnt) / (0.8 * v6pre) : 1e3;
+    return std::min(m5, m6) + 1e-6 * (a5 + a6) / cnt; // tiny tie-break toward higher voltage
+}
+
+static void control_tick(World &W, double &latUs) {
+    const Params &pr = W.pr;
+    Plant &P = W.P;
+    Ctrl &C = W.C;
+    double I[7], Im[7];
+    branch_currents(P, pr, I);
+    for (int e = 0; e < 7; e++)
+        Im[e] = I[e] + (pr.noise ? 0.008 * W.rng.gauss() : 0.0);
+    bool closedNow[7];
+    for (int e = 0; e < 7; e++)
+        closedNow[e] = P.closed[e];
+    auto t0 = std::chrono::steady_clock::now();
+    Graph G;
+    build_graph(pr, closedNow, Im, G);
+    C.lam2 = (G.n >= 2) ? G.lam[1] : real(0);
+    C.fired = -1;
+    C.nIter = 0;
+    C.detect = false;
+    const double tms = W.step * 0.1;
+    if (C.vn == 50) {
+        for (int i = 0; i < 49; i++) {
+            C.vh5[i] = C.vh5[i + 1];
+            C.vh6[i] = C.vh6[i + 1];
+        }
+        C.vn = 49;
+    }
+    C.vh5[C.vn] = P.V[4];
+    C.vh6[C.vn] = P.V[5];
+    C.vn++;
+    // ---- autonomous fault detector: current-derivative jump on any line, or a collapse of lambda_2
+    if (C.havePrev)
+        for (int e = 0; e < 4; e++)
+            if (std::fabs(Im[e] - C.prevIm[e]) / 1.0 > pr.didt)
+                C.detect = true; // A per 1 ms tick
+    real hmax = 0;
+    for (int i = 0; i < C.hn; i++)
+        hmax = std::max(hmax, C.hist[i]);
+    if (hmax > real(1.0) && C.lam2 < real(0.5) * hmax)
+        C.detect = true; // lambda_2 fell below half its recent maximum
+    if (C.hn == 50) {
+        for (int i = 0; i < 49; i++)
+            C.hist[i] = C.hist[i + 1];
+        C.hn = 49;
+    }
+    C.hist[C.hn++] = C.lam2;
+    for (int e = 0; e < 7; e++)
+        C.prevIm[e] = Im[e];
+    C.havePrev = true;
+    if (C.detect && !C.latched) {
+        C.latched = true;
+        C.acted = false;
+        if (tms < pr.tfault)
+            C.nFalse++;
+        else if (C.tFirst < 0)
+            C.tFirst = tms; // first detection at/after the fault; earlier ones are false alarms
+    }
+    if (C.latched && C.lam2 > real(pr.crit + pr.release_gap))
+        C.latched = false;
+    if (pr.mode != 0 && C.latched && C.lam2 < real(pr.crit)) {
+        auto closeTie = [&](int e) {
+            if (!P.closed[e] && C.nClosed < pr.budget) {
+                C.nClosed++;
+                P.closed[e] = true;
+                P.tclose[e] = P.time;
+                if (C.fired < 0)
+                    C.fired = e;
+            }
+        };
+        if (pr.mode == 1) {
+            if (C.nClosed >= pr.budget)
+                goto done;
+            int e = select_tie(G, closedNow, C.lam2, C.nIter);
+            if (e >= 0)
+                closeTie(e);
+        } else if (!C.acted) {
+            int open[3], no = 0;
+            for (int t = 0; t < 3; t++)
+                if (!P.closed[4 + t])
+                    open[no++] = 4 + t;
+            if (no > 0) {
+                if (pr.mode == 2)
+                    closeTie(open[int(W.rng2.u() * no) % no]);
+                else if (pr.mode == 3)
+                    for (int i = 0; i < no; i++)
+                        closeTie(open[i]);
+                else if (pr.mode == 5) {
+                    double p5 = 0, p6 = 0;
+                    for (int i = 0; i < C.vn; i++) {
+                        p5 = std::max(p5, C.vh5[i]);
+                        p6 = std::max(p6, C.vh6[i]);
+                    }
+                    int bi = open[0];
+                    double bs = -1e18;
+                    for (int i = 0; i < no; i++) {
+                        double sc = oracle_score(W, open[i], p5, p6);
+                        if (sc > bs) {
+                            bs = sc;
+                            bi = open[i];
+                        }
+                    }
+                    closeTie(bi);
+                } else if (pr.mode == 4) {
+                    int bi = open[0];
+                    double bs = -1e9;
+                    for (int i = 0; i < no; i++) {
+                        double s = brute_score(W, open[i]);
+                        if (s > bs) {
+                            bs = s;
+                            bi = open[i];
+                        }
+                    }
+                    closeTie(bi);
+                }
+            }
+            C.acted = true;
+        }
+    }
+done:
+    auto t1 = std::chrono::steady_clock::now();
+    latUs = std::chrono::duration<double, std::micro>(t1 - t0).count();
+}
+static void world_step(World &W, double &lat) {
+    apply_events(W);
+    plant_step(W.P, W.pr);
+    W.step++;
+    if (W.step % 10 == 0)
+        control_tick(W, lat);
+}
+
+// ================================================================ transient CSV
+static void run_transient(const Params &pr) {
+    World W(pr);
+    settle(W);
+    printf("t_ms,V1,V2,V3,V4,V5,V6,Ipump,I13,I24,I35,I46,I14,I34,I36,c13,c24,c35,c46,c14,c34,c36,lam2,"
+           "latched,lat_us,fired,detect\n");
+    int nsteps = int(pr.tend * 10 + 0.5);
+    double lat = 0;
+    for (int s = 0; s < nsteps; s++) {
+        world_step(W, lat);
+        double I[7];
+        branch_currents(W.P, pr, I);
+        printf("%.1f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f,%.5f", W.step * 0.1, W.P.V[0], W.P.V[1], W.P.V[2],
+               W.P.V[3], W.P.V[4], W.P.V[5], W.P.pumpOn ? W.P.Ip : 0.0);
+        for (int e = 0; e < 7; e++)
+            printf(",%.5f", I[e]);
+        for (int e = 0; e < 7; e++)
+            printf(",%d", W.P.closed[e] ? 1 : 0);
+        bool tick = (W.step % 10 == 0);
+        printf(",%.6f,%d,%.3f,%d,%d\n", double(W.C.lam2), W.C.latched ? 1 : 0, lat, tick ? W.C.fired : -1,
+               tick && W.C.detect ? 1 : 0);
+    }
+}
+
+// ================================================================ fault sweep: faults x random pump loads x
+// controllers Controller set (equal budget of one tie unless stated):  0 legacy breaker | 1 spectral, 1 tie |
+// 2 random, 1 tie | 3 brute-force ODE (40 ms V5+V6), 1 tie | 4 oracle for the recovery metric, 1 tie | 5
+// spectral, unlimited ties | 6 close all ties (budget 3)
+static const int CT_MODE[7] = {0, 1, 2, 4, 5, 1, 3}, CT_BUDGET[7] = {0, 1, 1, 1, 1, 99, 3};
+static void run_sweep(Params base) {
+    Rng loadRng(base.seed);
+    printf("fault,isurge,ctrl,V5_pre,V6_pre,V5_final,V6_final,V5_min,V6_min,lam2_post,n_nodes_post,ties,n_"
+           "ties,peak_tie_A,detect_ms,first_tie_ms,ms_over_imax,false_det\n");
+    for (int f = 0; f < 4; f++)
+        for (int li = 0; li < base.n; li++) {
+            double isurge =
+                li == 0 ? 12.0 / 1.8 : 2.0 + 8.0 * loadRng.u(); // load 0 = the nominal 1.8 ohm pump
+            for (int ct = 0; ct < 7; ct++) {
+                Params pr = base;
+                pr.fault = f;
+                pr.isurge = isurge;
+                pr.mode = CT_MODE[ct];
+                pr.budget = CT_BUDGET[ct];
+                pr.scen = 1;
+                pr.seed = base.seed + 1000 * f + li;
+                World W(pr);
+                settle(W);
+                double v5pre = 0, v6pre = 0, v5min = 1e9, v6min = 1e9, f5 = 0, f6 = 0, peakTie = 0, overI = 0,
+                       firstTie = -1, lat = 0;
+                int nfin = 0;
+                for (int s = 0; s < 1000; s++) {
+                    world_step(W, lat);
+                    double t = W.step * 0.1;
+                    double I[7];
+                    branch_currents(W.P, pr, I);
+                    if (t > 15 && t <= 20) {
+                        v5pre += W.P.V[4];
+                        v6pre += W.P.V[5];
+                        nfin++;
+                    }
+                    if (t > 20) {
+                        v5min = std::min(v5min, W.P.V[4]);
+                        v6min = std::min(v6min, W.P.V[5]);
+                        for (int e = 4; e < 7; e++)
+                            peakTie = std::max(peakTie, std::fabs(I[e]));
+                        double mx = 0;
+                        for (int e = 0; e < 4; e++)
+                            mx = std::max(mx, std::fabs(I[e]));
+                        if (mx > IMAX)
+                            overI += 0.1;
+                    }
+                    if (t > 90) {
+                        f5 += W.P.V[4];
+                        f6 += W.P.V[5];
+                    }
+                    if (W.step % 10 == 0 && W.C.fired >= 0 && firstTie < 0)
+                        firstTie = t;
+                }
+                double I[7];
+                branch_currents(W.P, pr, I);
+                bool cl[7];
+                for (int e = 0; e < 7; e++)
+                    cl[e] = W.P.closed[e];
+                Graph G;
+                build_graph(pr, cl, I, G);
+                real l2 = G.n >= 2 ? G.lam[1] : real(0);
+                int ties = 0, nt = 0;
+                for (int t = 0; t < 3; t++)
+                    if (cl[4 + t]) {
+                        ties |= 1 << t;
+                        nt++;
+                    }
+                printf("%d,%.4f,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.5f,%d,%d,%d,%.3f,%.1f,%.1f,%.1f,%d\n", f,
+                       isurge, ct, v5pre / nfin, v6pre / nfin, f5 / 100, f6 / 100, v5min, v6min, double(l2),
+                       G.n, ties, nt, peakTie, W.C.tFirst >= 0 ? W.C.tFirst - pr.tfault : -1.0,
+                       firstTie >= 0 ? firstTie - pr.tfault : -1.0, overI, W.C.nFalse);
+            }
+        }
+}
+
+// ================================================================ batch interface: rank-one lambda_2 for
+// caller-supplied Laplacians
+static void run_secbatch() {
+    int T;
+    if (scanf("%d", &T) != 1)
+        return;
+    for (int t = 0; t < T; t++) {
+        int n;
+        if (scanf("%d", &n) != 1)
+            return;
+        real L[NMAX][NMAX];
+        double x;
+        for (int i = 0; i < n; i++)
+            for (int j = 0; j < n; j++) {
+                if (scanf("%lf", &x) != 1)
+                    return;
+                L[i][j] = real(x);
+            }
+        int pi, qi;
+        double dw;
+        if (scanf("%d %d %lf", &pi, &qi, &dw) != 3)
+            return;
+        real lam[NMAX], U[NMAX][NMAX];
+        eig_sym<real>(n, L, lam, U);
+        int sw = g_jacobi_sweeps;
+        real c[NMAX];
+        for (int k = 0; k < n; k++) {
+            real y = U[pi][k] - U[qi][k];
+            c[k] = y * y;
+        }
+        int it;
+        real l2 = secular_lambda2<real>(n, lam, c, real(dw), it);
+        printf("%.9g %d %d\n", double(l2), it, sw);
+    }
+}
+
+// ================================================================ benchmark
+static volatile double g_sink = 0;
+static double now_us() {
+    return std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
+static void run_bench() {
+    Rng rng(2024u);
+    const int NT = 1000;
+    double maxAbs = 0, maxRel = 0, maxAbs1 = 0;
+    int itHist[16] = {0}, itHist1[16] = {0};
+    int itMax = 0, capHit1 = 0, capHit3 = 0, nOK = 0;
+    double itSum = 0, itSum1 = 0;
+    static real Blam[NT][NMAX], BU[NT][NMAX][NMAX], Bc[NT][NMAX];
+    static double Bdw[NT];
+    int swNew = 0, swOldCap = 0;
+    double swNewSum = 0, jacErrNew = 0, jacErrOld = 0;
+    for (int t = 0; t < NT;) {
+        double w[7] = {0};
+        for (int e = 0; e < 4; e++)
+            w[e] = 12.0 * (0.3 + 0.7 * rng.u());
+        for (int e = 4; e < 7; e++)
+            w[e] = (rng.u() < 0.3) ? 12.0 : 0.0;
+        int e = int(rng.u() * 7) % 7;
+        double dw;
+        if (w[e] > 0)
+            dw = -0.9 * w[e] + (12.0 + 0.9 * w[e]) * rng.u();
+        else
+            dw = 12.0 * (0.3 + 0.7 * rng.u());
+        double Ld[NMAX][NMAX] = {}, Lp[NMAX][NMAX] = {}, ld[NMAX], Ud[NMAX][NMAX];
+        for (int k = 0; k < 7; k++) {
+            double ww = w[k], w2 = w[k] + (k == e ? dw : 0);
+            int i = EA[k], j = EB[k];
+            Ld[i][i] += ww;
+            Ld[j][j] += ww;
+            Ld[i][j] -= ww;
+            Ld[j][i] -= ww;
+            Lp[i][i] += w2;
+            Lp[j][j] += w2;
+            Lp[i][j] -= w2;
+            Lp[j][i] -= w2;
+        }
+        double lt[NMAX], Ut[NMAX][NMAX], Ldc[NMAX][NMAX];
+        memcpy(Ldc, Ld, sizeof Ld);
+        eig_sym<double>(6, Ldc, ld, Ud);
+        if (ld[1] < 0.05)
+            continue;
+        eig_sym<double>(6, Lp, lt, Ut);
+        double ref = lt[1];
+        real Lf[NMAX][NMAX], Lf2[NMAX][NMAX];
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j < 6; j++)
+                Lf[i][j] = Lf2[i][j] = real(Ld[i][j]);
+        eig_sym<real>(6, Lf, Blam[t], BU[t]);
+        swNew = g_jacobi_sweeps;
+        swNewSum += swNew;
+        for (int k = 0; k < 6; k++)
+            jacErrNew = std::max(jacErrNew, std::fabs(double(Blam[t][k]) - ld[k]));
+        real l2o[NMAX], Uo[NMAX][NMAX];
+        g_jacobi_abs_legacy = true;
+        eig_sym<real>(6, Lf2, l2o, Uo);
+        g_jacobi_abs_legacy = false;
+        if (g_jacobi_sweeps >= 30)
+            swOldCap++;
+        for (int k = 0; k < 6; k++)
+            jacErrOld = std::max(jacErrOld, std::fabs(double(l2o[k]) - ld[k]));
+        int p = EA[e], q = EB[e];
+        for (int k = 0; k < 6; k++) {
+            real x = BU[t][p][k] - BU[t][q][k];
+            Bc[t][k] = x * x;
+        }
+        Bdw[t] = dw;
+        int it, it1;
+        real l2 = secular_lambda2<real>(6, Blam[t], Bc[t], real(dw), it),
+             l21 = secular_lambda2_v1<real>(6, Blam[t], Bc[t], real(dw), it1);
+        double err = std::fabs(double(l2) - ref);
+        maxAbs = std::max(maxAbs, err);
+        maxRel = std::max(maxRel, err / ref);
+        maxAbs1 = std::max(maxAbs1, std::fabs(double(l21) - ref));
+        itHist[std::min(it, 15)]++;
+        itHist1[std::min(it1, 15)]++;
+        itMax = std::max(itMax, it);
+        itSum += it;
+        itSum1 += it1;
+        if (it >= 12)
+            capHit3++;
+        if (it1 >= 12)
+            capHit1++;
+        nOK++;
+        t++;
+    }
+    // Jacobi premature-exit audit: the same Laplacian scaled by 1e-4 (weights of a nearly-clamped network)
+    double smallErrOld = 0, smallErrNew = 0;
+    int smallSwOld = 0, smallSwNew = 0;
+    for (int k = 0; k < 200; k++) {
+        double w[7];
+        for (int e = 0; e < 7; e++)
+            w[e] = 1e-4 * (e < 4 ? 12.0 * (0.3 + 0.7 * rng.u()) : 12.0 * (rng.u() < 0.5));
+        double Lr[NMAX][NMAX] = {}, lr[NMAX], Ur[NMAX][NMAX];
+        for (int e = 0; e < 7; e++) {
+            int i = EA[e], j = EB[e];
+            Lr[i][i] += w[e];
+            Lr[j][j] += w[e];
+            Lr[i][j] -= w[e];
+            Lr[j][i] -= w[e];
+        }
+        double Lc[NMAX][NMAX];
+        memcpy(Lc, Lr, sizeof Lr);
+        eig_sym<double>(6, Lc, lr, Ur);
+        real Lf[NMAX][NMAX], Lg[NMAX][NMAX], lf[NMAX], Uf[NMAX][NMAX];
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j < 6; j++)
+                Lf[i][j] = Lg[i][j] = real(Lr[i][j]);
+        g_jacobi_abs_legacy = true;
+        eig_sym<real>(6, Lf, lf, Uf);
+        smallSwOld += g_jacobi_sweeps;
+        for (int i = 0; i < 6; i++)
+            smallErrOld = std::max(smallErrOld, std::fabs(double(lf[i]) - lr[i]) / (1e-4 * 12.0));
+        g_jacobi_abs_legacy = false;
+        eig_sym<real>(6, Lg, lf, Uf);
+        smallSwNew += g_jacobi_sweeps;
+        for (int i = 0; i < 6; i++)
+            smallErrNew = std::max(smallErrNew, std::fabs(double(lf[i]) - lr[i]) / (1e-4 * 12.0));
+    }
+    const int REP = 200;
+    double t0 = now_us();
+    double acc = 0;
+    for (int r = 0; r < REP; r++)
+        for (int t = 0; t < NT; t++) {
+            int it;
+            acc += secular_lambda2<real>(6, Blam[t], Bc[t], real(Bdw[t]), it);
+        }
+    double t1 = now_us();
+    g_sink = acc;
+    double secNs = (t1 - t0) * 1000.0 / (double(REP) * NT);
+    double Lsrc[NMAX][NMAX];
+    for (int i = 0; i < 6; i++)
+        for (int j = 0; j < 6; j++)
+            Lsrc[i][j] = (i == j) ? 20.0 : (((i + j) & 1) ? -2.0 : -3.0);
+    for (int i = 0; i < 6; i++) {
+        double s = 0;
+        for (int j = 0; j < 6; j++)
+            if (j != i)
+                s -= Lsrc[i][j];
+        Lsrc[i][i] = s;
+    }
+    double tf0 = now_us();
+    acc = 0;
+    for (int r = 0; r < 100000; r++) {
+        real A[NMAX][NMAX], l[NMAX], U[NMAX][NMAX];
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j < 6; j++)
+                A[i][j] = real(Lsrc[i][j] * (1.0 + 1e-3 * (r & 7)));
+        eig_sym<real>(6, A, l, U);
+        acc += l[1];
+    }
+    double tf1 = now_us();
+    g_sink = acc;
+    double eigNs = (tf1 - tf0) * 1000.0 / 100000.0;
+    const char *prec = sizeof(real) == 4 ? "float32" : "float64";
+    printf("{\n  \"precision\": \"%s\",\n  \"n_trials\": %d,\n", prec, nOK);
+    printf("  \"v3\": {\"max_abs_err\": %.3e, \"max_rel_err\": %.3e, \"iters_mean\": %.3f, \"iters_max\": "
+           "%d, \"cap_hits\": %d, \"iter_hist\": [",
+           maxAbs, maxRel, itSum / nOK, itMax, capHit3);
+    for (int i = 0; i < 16; i++)
+        printf("%d%s", itHist[i], i < 15 ? "," : "");
+    printf("]},\n");
+    printf("  \"v1\": {\"max_abs_err\": %.3e, \"iters_mean\": %.3f, \"cap_hits\": %d, \"iter_hist\": [",
+           maxAbs1, itSum1 / nOK, capHit1);
+    for (int i = 0; i < 16; i++)
+        printf("%d%s", itHist1[i], i < 15 ? "," : "");
+    printf("]},\n");
+    printf("  \"jacobi_audit\": {\"sweeps_mean_relative_exit\": %.2f, "
+           "\"trials_hitting_30_sweep_cap_with_legacy_absolute_exit\": %d, \"max_eig_err_relative_exit\": "
+           "%.3e, \"max_eig_err_legacy_exit\": %.3e,\n",
+           swNewSum / nOK, swOldCap, jacErrNew, jacErrOld);
+    printf("     \"small_weight_matrices\": {\"scale\": 1e-4, \"mean_sweeps_legacy\": %.2f, "
+           "\"mean_sweeps_relative\": %.2f, \"max_rel_eig_err_legacy\": %.3e, \"max_rel_eig_err_relative\": "
+           "%.3e}},\n",
+           smallSwOld / 200.0, smallSwNew / 200.0, smallErrOld, smallErrNew);
+    printf("  \"secular_ns_per_call\": %.1f,\n  \"jacobi_eig6_ns_per_call\": %.1f\n}\n", secNs, eigNs);
+}
+
+int main(int argc, char **argv) {
+    if (argc < 2) {
+        fprintf(stderr, "usage: solver bench | secbatch | transient [options] | sweep [options]\n");
+        return 1;
+    }
+    std::string cmd = argv[1];
+    if (cmd == "bench") {
+        run_bench();
+        return 0;
+    }
+    if (cmd == "secbatch") {
+        run_secbatch();
+        return 0;
+    }
+    if (cmd == "transient" || cmd == "sweep") {
+        Params pr;
+        for (int i = 2; i + 1 < argc; i += 2) {
+            std::string k = argv[i];
+            double v = atof(argv[i + 1]);
+            if (k == "--mode")
+                pr.mode = int(v);
+            else if (k == "--rline")
+                pr.rline = v;
+            else if (k == "--scen")
+                pr.scen = int(v);
+            else if (k == "--fault")
+                pr.fault = int(v);
+            else if (k == "--isurge")
+                pr.isurge = v;
+            else if (k == "--crit")
+                pr.crit = v;
+            else if (k == "--noise")
+                pr.noise = v != 0;
+            else if (k == "--tend")
+                pr.tend = v;
+            else if (k == "--ramp")
+                pr.ramp_ms = v;
+            else if (k == "--diode")
+                pr.diode = v != 0;
+            else if (k == "--didt")
+                pr.didt = v;
+            else if (k == "--nsub")
+                pr.nsub = int(v);
+            else if (k == "--n")
+                pr.n = int(v);
+            else if (k == "--budget")
+                pr.budget = int(v);
+            else if (k == "--seed")
+                pr.seed = uint32_t(v);
+            else {
+                fprintf(stderr, "unknown option %s\n", k.c_str());
+                return 1;
+            }
+        }
+        if (cmd == "transient")
+            run_transient(pr);
+        else
+            run_sweep(pr);
+        return 0;
+    }
+    fprintf(stderr, "unknown command\n");
+    return 1;
+}
+</script>
+<script type="text/plain" id="src-py">#!/usr/bin/env python3
+"""Verification, benchmarks and figures for the spectral tie-line controller.
+
+Runs the whole experiment suite and writes results/ (results.json, CSVs, PNG figures).
+solver.cpp is compiled and driven from here, so every number in the write-up comes
+from either this script or that binary.
+
+What gets run:
+  - accuracy and iteration counts of the rank-one secular solver against scipy.linalg.eigh
+    (1000 independent + 1000 sequential perturbations, 6-node and 50-node Laplacians)
+  - runtime scaling for N = 6 .. 500
+  - disconnected-baseline suite (start lambda_2 = 0), float32 and float64
+  - Monte Carlo over every single-edge fault x random pump loads x all controllers,
+    equal budget of one tie, plus two unbudgeted reference controllers
+  - scaled testbed (N = 24, 30): random, greedy lambda_2, effective-resistance greedy,
+    voltage greedy, exhaustive oracle
+  - soft-start inrush, freewheel diode, backward-Euler convergence checks
+  - the 100 ms fault transient from the C++ plant model
+
+Usage: python3 verify_spectral_solver.py [--out DIR] [--quick]
+"""
+
+import argparse, json, os, platform, shutil, subprocess, sys, tempfile, time
+import numpy as np
+import scipy
+from scipy.linalg import eigh
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch, FancyArrowPatch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+plt.rcParams.update(
+    {
+        "font.family": "DejaVu Sans",
+        "mathtext.fontset": "dejavusans",
+        "axes.spines.top": False,
+        "axes.spines.right": False,
+        "font.size": 9.5,
+        "axes.titlesize": 10.5,
+        "axes.labelsize": 10,
+    }
+)
+# same four colours in every figure
+C_A, C_B, C_C, C_D = "#2a6fdb", "#e8590c", "#2f9e44", "#7048e8"
+
+
+# ---- rank-one secular solver (python twin of the one in solver.cpp)
+def secular_lambda2(lam, c, dw, tol=1e-6, maxit=12):
+    """Second-smallest eigenvalue of L + dw a a^T given eigenpairs of L (lam ascending, c_k=(u_k^T a)^2).
+    Safeguarded Newton on the pole-scaled secular function (see solver.cpp). Returns (value, iterations).
+    """
+    lam = np.asarray(lam, float)
+    c = np.asarray(c, float)
+    n = len(lam)
+    active = c > 1e-14
+    merge_tol = 1e-10 * (1 + lam[-1])
+    poles, pole_w, all_eigs = [], [], []
+    for k in range(n):
+        if active[k]:
+            if poles and lam[k] - poles[-1] <= merge_tol:
+                poles[-1] = (poles[-1] * pole_w[-1] + lam[k] * c[k]) / (pole_w[-1] + c[k])
+                pole_w[-1] += c[k]
+                all_eigs.append(poles[-1])
+            else:
+                poles.append(lam[k])
+                pole_w.append(c[k])
+        else:
+            all_eigs.append(lam[k])
+    all_eigs.sort()
+    n_poles = len(poles)
+    weight_total = float(c[active].sum())
+    if n_poles == 0 or dw == 0:
+        return (all_eigs[1] if len(all_eigs) >= 2 else float(lam[1])), 0
+    poles = np.array(poles)
+    pole_w = np.array(pole_w)
+    iter_count = [0]
+
+    def root(j):
+        if dw > 0:
+            ia, ib = j, (j + 1 if j + 1 < n_poles else -1)
+            lo = poles[j]
+            hi = poles[ib] if ib >= 0 else poles[-1] + dw * weight_total
+        else:
+            ia, ib = (j - 1 if j > 0 else -1), j
+            lo = poles[ia] if ia >= 0 else 0.0
+            hi = poles[j]
+        if hi - lo <= tol:
+            return 0.5 * (lo + hi)
+        mask = np.ones(n_poles, bool)
+        if ia >= 0:
+            mask[ia] = False
+        if ib >= 0:
+            mask[ib] = False
+        poles_rest, w_rest = poles[mask], pole_w[mask]
+
+        def g(x):
+            A = x - poles[ia] if ia >= 0 else 1.0
+            B = poles[ib] - x if ib >= 0 else 1.0
+            gap = poles_rest - x
+            sum_1 = float(np.sum(w_rest / gap))
+            sum_sq = float(np.sum(w_rest / (gap * gap)))
+            h = 1 + dw * sum_1
+            dA = 1.0 if ia >= 0 else 0.0
+            dB = -1.0 if ib >= 0 else 0.0
+            val = A * B * h
+            der = (dA * B + A * dB) * h + A * B * dw * sum_sq
+            if ia >= 0:
+                val += -dw * pole_w[ia] * B
+                der += dw * pole_w[ia] * (-dB)
+            if ib >= 0:
+                val += dw * pole_w[ib] * A
+                der += dw * pole_w[ib] * dA
+            return val, der
+
+        x = poles[j] + dw * pole_w[j]
+        if not (lo < x < hi):
+            x = 0.5 * (lo + hi)
+        for _ in range(maxit):
+            gx, gp = g(x)
+            iter_count[0] += 1
+            newton_step = gx / gp if gp != 0 else 0.0
+            if gp != 0 and abs(newton_step) <= tol and lo < x - newton_step < hi:
+                x -= newton_step
+                break
+            if (dw > 0) == (gx > 0):
+                hi = x
+            else:
+                lo = x
+            x_next = x - newton_step if gp != 0 else 0.5 * (lo + hi)
+            if not (lo < x_next < hi):
+                x_next = 0.5 * (lo + hi)
+            x = x_next
+            if hi - lo <= tol:
+                break
+        return x
+
+    r1 = root(0)
+    best = sorted(all_eigs[:2] + [r1])
+    cand = best[1] if len(best) >= 2 else 0.0
+    if (len(all_eigs) == 0 or r1 <= all_eigs[0]) and n_poles >= 2:
+        r2 = root(1)
+        cand = sorted(all_eigs[:2] + [r1, r2])[1]
+    return cand, iter_count[0]
+
+
+def all_roots_vectorised(lam, c, dw, iters=12):
+    """Eigenvalue-only rank-one update (connected graph, dw > 0, all c_k > 0 for k >= 2): ALL N-1 non-trivial new
+    eigenvalues by vectorised pole-scaled Newton, O(N^2) work per iteration.  Used only to time the cost of
+    refreshing every eigenvalue (the eigenVECTOR/basis update needs the same O(N^2) order or more).
+    """
+    p = lam[1:]
+    pc = c[1:]
+    m = len(p)
+    idx = np.arange(m)
+    hasb = idx + 1 < m
+    nxt = np.minimum(idx + 1, m - 1)
+    lo = p.copy()
+    hi = np.where(hasb, p[nxt], p[-1] + dw * pc.sum())
+    mask = np.ones((m, m), bool)
+    mask[idx, idx] = False
+    mask[idx[hasb], idx[hasb] + 1] = False
+    x = np.clip(p + dw * pc, lo + 1e-12 * (1 + lo), hi - 1e-12 * (1 + hi))
+    for _ in range(iters):
+        D = p[None, :] - x[:, None]
+        W = np.where(mask, pc[None, :] / D, 0.0)
+        so = W.sum(1)
+        so2 = (W / D).sum(1)
+        A = x - p
+        B = np.where(hasb, p[nxt] - x, 1.0)
+        dB = np.where(hasb, -1.0, 0.0)
+        h = 1 + dw * so
+        val = A * B * h - dw * pc * B + np.where(hasb, dw * pc[nxt] * A, 0.0)
+        der = (B + A * dB) * h + A * B * dw * so2 - dw * pc * dB + np.where(hasb, dw * pc[nxt], 0.0)
+        hi = np.where(val > 0, x, hi)
+        lo = np.where(val > 0, lo, x)  # f increasing for dw > 0
+        xn = x - val / der
+        conv = np.abs(val / der) < 1e-11 * (1 + np.abs(x))  # already at the root: keep Newton point
+        x = np.where(
+            conv | ((xn >= lo) & (xn <= hi)), xn, 0.5 * (lo + hi)
+        )  # safeguard -> bisection
+    return x
+
+
+# ------------------------------------------------------------------ graphs
+EA = [0, 1, 2, 3, 0, 2, 2]
+EB = [2, 3, 4, 5, 3, 3, 5]  # e13 e24 e35 e46 T14 T34 T36
+
+
+def lap(n, edges, w):
+    L = np.zeros((n, n))
+    for (i, j), ww in zip(edges, w):
+        L[i, i] += ww
+        L[j, j] += ww
+        L[i, j] -= ww
+        L[j, i] -= ww
+    return L
+
+
+def microgrid6(rng):
+    for _ in range(1000):
+        w = np.array(
+            [12 * (0.3 + 0.7 * rng.random()) for _ in range(4)]
+            + [12.0 if rng.random() < 0.3 else 0.0 for _ in range(3)]
+        )
+        edges = list(zip(EA, EB))
+        L = lap(6, edges, w)
+        if eigh(L, eigvals_only=True)[1] > 0.05:
+            return 6, edges, w, [(a, b) for a in range(6) for b in range(a + 1, 6)]
+    raise RuntimeError
+
+
+def microgrid50(rng):
+    n = 50
+    edges = [(i, (i + 1) % n) for i in range(n)]
+    S = set(tuple(sorted(e)) for e in edges)
+    while len(S) < n + 25:
+        a, b = rng.integers(0, n, 2)
+        if a != b:
+            S.add((min(a, b), max(a, b)))
+    edges = sorted(S)
+    w = np.array([2 + 10 * rng.random() for _ in edges])
+    return n, edges, w, [(a, b) for a in range(n) for b in range(a + 1, n)]
+
+
+def random_perturbation(n, edges, w, allpairs, rng):
+    """random edge (existing: dw in [-0.9w,+12]; absent pair: new link dw in [3.6,12]) -> (i,j,dw)."""
+    eset = set(edges)
+    absent_possible = len(eset) < len(allpairs)
+    if rng.random() < 0.8 or not absent_possible:
+        k = int(rng.integers(len(edges)))
+        i, j = edges[k]
+        dw = -0.9 * w[k] + (12 + 0.9 * w[k]) * rng.random()
+    else:
+        while True:
+            i, j = allpairs[int(rng.integers(len(allpairs)))]
+            if (i, j) not in eset:
+                break
+        dw = 12 * (0.3 + 0.7 * rng.random())
+    return i, j, dw
+
+
+def accuracy_suite(n, edges, w, allpairs, rng, n_trials=1000, sequential=False):
+    w = w.copy()
+    edges = list(edges)
+    eidx = {e: k for k, e in enumerate(edges)}
+    errs, rels, its, dws, t_sec, t_eig = [], [], [], [], [], []
+    L = lap(n, edges, w)
+    lam, U = eigh(L)
+    for _ in range(n_trials):
+        if not sequential:
+            L = lap(n, edges, w)
+            lam, U = eigh(L)
+        i, j, dw = random_perturbation(n, edges, w, allpairs, rng)
+        c = (U[i, :] - U[j, :]) ** 2
+        t0 = time.perf_counter()
+        val, it = secular_lambda2(lam, c, dw)
+        t1 = time.perf_counter()
+        a = np.zeros(n)
+        a[i] = 1
+        a[j] = -1
+        Lnew = L + dw * np.outer(a, a)
+        t2 = time.perf_counter()
+        ref = eigh(Lnew, eigvals_only=True)[1]
+        t3 = time.perf_counter()
+        errs.append(abs(val - ref))
+        rels.append(abs(val - ref) / ref)
+        its.append(it)
+        dws.append(dw)
+        t_sec.append(t1 - t0)
+        t_eig.append(t3 - t2)
+        if sequential:
+            L = Lnew
+            lam, U = eigh(L)
+            if (i, j) in eidx:
+                w[eidx[(i, j)]] += dw
+            else:
+                edges.append((i, j))
+                eidx[(i, j)] = len(edges) - 1
+                w = np.append(w, dw)
+    return dict(
+        abs_err=np.array(errs),
+        rel_err=np.array(rels),
+        iters=np.array(its),
+        dw=np.array(dws),
+        t_secular_s=np.array(t_sec),
+        t_eigh_s=np.array(t_eig),
+    )
+
+
+def summarise(r, n):
+    it = r["iters"]
+    ops_eigh = 9.0 * n**3  # analytic estimate, LAPACK symmetric eigensolver class
+    ops_sec = 3.0 * n + it.mean() * 10.0 * n  # c_k from two rows of U + ~10 flops/pole/iteration
+    return dict(
+        n_trials=int(len(it)),
+        max_abs_err=float(r["abs_err"].max()),
+        max_rel_err=float(r["rel_err"].max()),
+        median_rel_err=float(np.median(r["rel_err"])),
+        iters_mean=float(it.mean()),
+        iters_min=int(it.min()),
+        iters_max=int(it.max()),
+        iters_hist={int(k): int((it == k).sum()) for k in np.unique(it)},
+        median_us_secular=float(np.median(r["t_secular_s"]) * 1e6),
+        median_us_eigh=float(np.median(r["t_eigh_s"]) * 1e6),
+        speedup_median=float(np.median(r["t_eigh_s"]) / np.median(r["t_secular_s"])),
+        est_flops_eigh=ops_eigh,
+        est_flops_secular=ops_sec,
+        est_flop_ratio=ops_eigh / ops_sec,
+    )
+
+
+# ------------------------------------------------------------------ scaling benchmark
+def scaling_suite(sizes, rng, reps=7):
+    out = []
+    for n in sizes:
+        edges = [(i, (i + 1) % n) for i in range(n)]
+        S = set(tuple(sorted(e)) for e in edges)
+        while len(S) < n + max(3, n // 2):
+            a, b = rng.integers(0, n, 2)
+            if a != b:
+                S.add((min(a, b), max(a, b)))
+        edges = sorted(S)
+        w = 2 + 10 * rng.random(len(edges))
+        L = lap(n, edges, w)
+        lam, U = eigh(L)
+        i, j = edges[0]
+        dw = 6.0
+        a = np.zeros(n)
+        a[i] = 1
+        a[j] = -1
+        Lnew = L + dw * np.outer(a, a)
+        ts, te, tr, its = [], [], [], []
+        for _ in range(reps):
+            t0 = time.perf_counter()
+            c = (U[i, :] - U[j, :]) ** 2
+            val, it = secular_lambda2(lam, c, dw)
+            ts.append(time.perf_counter() - t0)
+            its.append(it)
+            t0 = time.perf_counter()
+            lam_ref = eigh(Lnew)
+            te.append(time.perf_counter() - t0)
+            t0 = time.perf_counter()
+            allr = all_roots_vectorised(lam, (U[i, :] - U[j, :]) ** 2, dw)
+            tr.append(time.perf_counter() - t0)
+        ref = lam_ref[0]
+        out.append(
+            dict(
+                n=int(n),
+                t_secular_us=float(np.median(ts) * 1e6),
+                t_eigh_us=float(np.median(te) * 1e6),
+                t_allroots_us=float(np.median(tr) * 1e6),
+                iters=int(np.median(its)),
+                err_lambda2=float(abs(val - ref[1])),
+                err_allroots_max=float(np.max(np.abs(np.sort(allr) - ref[1:]))),
+            )
+        )
+    return out
+
+
+# ------------------------------------------------------------------ C++ plant transients
+def build_cpp(tmp):
+    src = os.path.join(HERE, "solver.cpp")
+    exe = os.path.join(tmp, "solver")
+    subprocess.run(["g++", "-O2", "-std=c++17", "-o", exe, src], check=True)
+    return exe
+
+
+def run_transient(exe, **kw):
+    args = [exe, "transient"]
+    for k, v in kw.items():
+        args += ["--" + k, str(v)]
+    out = (
+        subprocess.run(args, check=True, capture_output=True, text=True).stdout.strip().splitlines()
+    )
+    hdr = out[0].split(",")
+    data = np.array([[float(x) for x in l.split(",")] for l in out[1:]])
+    return {h: data[:, i] for i, h in enumerate(hdr)}
+
+
+def transient_metrics(T, t_event=20.0):
+    t = T["t_ms"]
+    post = t > t_event
+    pre = (t > 15) & (t <= t_event)
+    fin = t > 90
+    m = {}
+    for name in ("V5", "V6"):
+        v = T[name]
+        vpre, vfin = float(v[pre].mean()), float(v[fin].mean())
+        vmin = float(v[post].min())
+        imin = np.argmin(np.where(post, v, 1e9))
+        band = 0.02 * max(abs(vfin), 1.0) + 0.1
+        out_of = np.where(post & (np.abs(v - vfin) > band))[0]
+        settle = float(t[out_of[-1]] + 0.1 - t_event) if len(out_of) else 0.0
+        below = np.where(post & (v < 0.5))[0]
+        m[name] = dict(
+            pre_V=vpre,
+            final_V=vfin,
+            min_V=vmin,
+            t_min_ms=float(t[imin]),
+            dip_V=vpre - vmin,
+            settle_ms_after_event=settle,
+            first_below_0p5V_ms=float(t[below[0]] - t_event) if len(below) else None,
+            time_below_9V_ms_total=float(0.1 * np.sum(post & (v < 9.0))),
+        )
+    ties = [(float(tt), int(f)) for tt, f in zip(t, T["fired"]) if f >= 0]
+    names = {4: "T14", 5: "T34", 6: "T36"}
+    m["tie_closures"] = [dict(t_ms=a, tie=names[b], after_event_ms=a - t_event) for a, b in ties]
+    m["peak_tie_current_A"] = float(
+        max(np.abs(T["I14"]).max(), np.abs(T["I34"]).max(), np.abs(T["I36"]).max())
+    )
+    m["peak_line_current_A"] = {k: float(np.abs(T[k]).max()) for k in ("I13", "I35", "I46")}
+    m["ms_any_line_over_4p5A"] = float(
+        0.1 * np.sum(np.max(np.abs(np.vstack([T["I13"], T["I24"], T["I35"], T["I46"]])), 0) > 4.5)
+    )
+    m["lines_open_at_end"] = [
+        n
+        for n, k in zip(("e13", "e24", "e35", "e46"), ("c13", "c24", "c35", "c46"))
+        if T[k][-1] == 0
+    ]
+    dd = [float(tt) for tt, d in zip(t, T["detect"]) if d == 1 and tt > t_event]
+    m["detect_ms"] = (dd[0] - t_event) if dd else None
+    m["false_detections_before_event"] = int(
+        sum(1 for tt, d in zip(t, T["detect"]) if d == 1 and tt <= t_event)
+    )
+    m["min_V6_negative_kickback_V"] = float(T["V6"][post].min())
+    m["lambda2_min_after_event"] = float(T["lam2"][post].min())
+    m["lambda2_final"] = float(T["lam2"][-1])
+    tick = np.round(t * 10).astype(int) % 10 == 0
+    lat = T["lat_us"][tick]
+    m["controller_tick_latency_us_host"] = dict(
+        median=float(np.median(lat)), p99=float(np.percentile(lat, 99)), max=float(lat.max())
+    )
+    return m
+
+
+# ------------------------------------------------------------------ figures
+def save(fig, path):
+    fig.savefig(path, dpi=300, bbox_inches="tight", facecolor="white")
+    plt.close(fig)
+
+
+def fig_architecture(path):
+    fig, ax = plt.subplots(figsize=(12.2, 6.6))
+    ax.set_xlim(0, 12.2)
+    ax.set_ylim(0, 6.6)
+    ax.axis("off")
+
+    def box(x, y, w, h, title, body, color, ls=1.55):
+        ax.add_patch(
+            FancyBboxPatch(
+                (x, y),
+                w,
+                h,
+                boxstyle="round,pad=0.02,rounding_size=0.12",
+                fc="white",
+                ec=color,
+                lw=1.8,
+            )
+        )
+        ax.add_patch(
+            FancyBboxPatch(
+                (x, y + h - 0.42),
+                w,
+                0.42,
+                boxstyle="round,pad=0.02,rounding_size=0.12",
+                fc=color,
+                ec=color,
+                lw=1.8,
+            )
+        )
+        ax.text(
+            x + w / 2,
+            y + h - 0.21,
+            title,
+            ha="center",
+            va="center",
+            color="white",
+            fontsize=9.5,
+            fontweight="bold",
+        )
+        ax.text(
+            x + w / 2,
+            y + (h - 0.42) / 2,
+            body,
+            ha="center",
+            va="center",
+            fontsize=8.8,
+            linespacing=ls,
+        )
+
+    def arrow(p, q, label=None, rad=0.0, color="#444"):
+        ax.add_patch(
+            FancyArrowPatch(
+                p,
+                q,
+                arrowstyle="-|>",
+                mutation_scale=14,
+                lw=1.5,
+                color=color,
+                connectionstyle=f"arc3,rad={rad}",
+            )
+        )
+        if label:
+            ax.text(
+                (p[0] + q[0]) / 2,
+                (p[1] + q[1]) / 2 + 0.17,
+                label,
+                ha="center",
+                fontsize=8,
+                color=color,
+            )
+
+    W, H, y1, y2 = 2.65, 1.95, 4.15, 1.25
+    xs = [0.2, 3.2, 6.2, 9.2]
+    box(
+        xs[0],
+        y1,
+        W,
+        H,
+        "1  Plant (ODE, backward Euler)",
+        r"$C_{bus}\,\dot V_i=\sum I_{in}-\sum I_{out}$"
+        "\n"
+        r"$L_p\,\dot I_p=V_6-I_pR_{L6}$"
+        "\n"
+        "6 nodes, 7 edges, 0.1 ms steps",
+        C_A,
+    )
+    box(
+        xs[1],
+        y1,
+        W,
+        H,
+        "2  Telemetry  (1 kHz)",
+        r"$\tilde I_{ij}=I_{ij}+\mathcal{N}(0,\,8\ \mathrm{mA})$"
+        "\n"
+        "line status bits (open / closed)",
+        C_A,
+    )
+    box(
+        xs[2],
+        y1,
+        W,
+        H,
+        "3  Headroom weights",
+        r"$w_{ij}=\frac{V_{nom}}{R_{ij}}\,\max\!\left(0,\,1-\frac{\tilde I_{ij}^{2}}{I_{max}^{2}}\right)$"
+        "\n"
+        r"closed tie: $w=12\ \mathrm{S}$",
+        C_B,
+        ls=2.3,
+    )
+    box(
+        xs[3],
+        y1,
+        W,
+        H,
+        "4  Laplacian + eigenpairs",
+        r"$L=D-W$"
+        "\n"
+        "over switch-connected nodes"
+        "\n"
+        r"Jacobi: $(\lambda_k,\,u_k)$, $\lambda_2$, $u_2$",
+        C_B,
+    )
+    box(
+        xs[3],
+        y2,
+        W,
+        H,
+        r"5  Fault detector + alarm",
+        r"detect: $|\Delta I/\Delta t|$ jump or $\lambda_2$ drop"
+        "\n"
+        r"act while $\lambda_2<\lambda_{2,crit}$; release $+0.15$",
+        C_D,
+    )
+    box(
+        xs[2],
+        y2,
+        W,
+        H,
+        "6  Rank-one secular scoring",
+        r"$f(\lambda)=1+\Delta w\sum_k\frac{(u_k^{T}a_e)^2}{\lambda_k-\lambda}=0$"
+        "\n"
+        r"safeguarded Newton, $\Delta w=12$ S",
+        C_C,
+        ls=2.3,
+    )
+    box(
+        xs[1],
+        y2,
+        W,
+        H,
+        "7  Selection (joins first)",
+        r"$e^\star=\arg\max_{e\in\{T14,T34,T36\}}\lambda_{2,new}(e)$"
+        "\n"
+        "components-joining ties first",
+        C_C,
+        ls=2.0,
+    )
+    box(
+        xs[0],
+        y2,
+        W,
+        H,
+        "8  Tie-line gate",
+        "soft-start gate closes $e^\\star$" "\n" r"$w_{e^\star}:0\to12$ S over 1 ms",
+        C_C,
+    )
+    for i in range(3):
+        arrow((xs[i] + W, y1 + H / 2), (xs[i + 1], y1 + H / 2))
+    arrow((xs[3] + W / 2, y1), (xs[3] + W / 2, y2 + H))
+    for i in (3, 2, 1):
+        arrow((xs[i], y2 + H / 2), (xs[i - 1] + W, y2 + H / 2))
+    arrow((xs[0] + W / 2, y2 + H), (xs[0] + W / 2, y1), label="topology change", color=C_C)
+    ax.text(xs[3] + W / 2 + 0.12, (y1 + y2 + H) / 2, r"$\lambda_2$", fontsize=9, color="#444")
+    ax.add_patch(
+        FancyBboxPatch(
+            (0.2, 0.15),
+            11.65,
+            0.62,
+            boxstyle="round,pad=0.02,rounding_size=0.1",
+            fc="#f4f4f6",
+            ec="#999",
+            lw=1.0,
+        )
+    )
+    ax.text(
+        6.02,
+        0.46,
+        r"Legacy path (both modes, hardware protection): branch thermal breaker opens a line if $|I_{ij}|>I_{max}=4.5$ A for 15 ms.   "
+        r"Spectral mode adds steps 5-8; a freewheel diode clamps the pump inductor.",
+        ha="center",
+        va="center",
+        fontsize=8.8,
+    )
+    ax.text(
+        6.1,
+        6.45,
+        "Spectral Tie-Line Selection: ODE physics -> conductance-headroom weights -> rank-one secular solver -> tie-line selection",
+        ha="center",
+        fontsize=10.5,
+        fontweight="bold",
+    )
+    save(fig, path)
+
+
+def fig_scaling(sc, path, py_label):
+    n = np.array([r["n"] for r in sc])
+    a = np.array([r["t_eigh_us"] for r in sc])
+    b = np.array([r["t_allroots_us"] for r in sc])
+    c = np.array([r["t_secular_us"] for r in sc])
+    fig, ax = plt.subplots(figsize=(7.6, 5.2))
+    ax.loglog(
+        n, a, "o-", color=C_B, lw=2, label=r"full eigendecomposition  (scipy.linalg.eigh, $O(N^3)$)"
+    )
+    ax.loglog(
+        n,
+        b,
+        "s-",
+        color=C_D,
+        lw=2,
+        label=r"all $N$ eigenvalue roots of the rank-one update ($O(N^2)$)",
+    )
+    ax.loglog(
+        n,
+        c,
+        "^-",
+        color=C_A,
+        lw=2,
+        label=r"1-D secular root-finding for $\lambda_2$ only ($O(N)$ per Newton iteration)",
+    )
+    ax.axhline(1000, color="#666", ls="--", lw=1)
+    ax.text(n[0], 1100, "1 ms control period", fontsize=8.5, color="#444")
+    ax.set_xlabel(r"network size $N$ (nodes)")
+    ax.set_ylabel(r"median wall-clock time per update ($\mu$s)")
+    ax.set_title(r"Runtime scaling of the $\lambda_2$ update, $N=6$ to $%d$" % n[-1])
+    ax.legend(frameon=False, fontsize=8.3, loc="upper left")
+    ax.grid(True, which="both", alpha=0.18)
+    note = (
+        "Timed: the root-finding step only, given the eigenpairs of the current $L$.\n"
+        r"Keeping those eigenpairs current is not $O(N)$: refreshing all eigenvalues is $O(N^2)$"
+        "\n"
+        r"(purple) and the eigenvector (basis) update is $O(N^2)$ or worse."
+        "\n" + py_label
+    )
+    fig.text(0.5, -0.02, note, ha="center", va="top", fontsize=8.2, color="#333")
+    save(fig, path)
+
+
+def fig_accuracy(res, path):
+    fig, axs = plt.subplots(1, 3, figsize=(13.2, 4.2))
+    cols = {"N=6": C_A, "N=50": C_B}
+    ax = axs[0]
+    for lab, r in res.items():
+        e = np.maximum(r["rel_err"], 1e-17)
+        ax.hist(
+            np.log10(e),
+            bins=40,
+            alpha=0.65,
+            color=cols[lab],
+            label=f"{lab} (max {r['rel_err'].max():.1e})",
+        )
+    ax.axvline(-5, color="k", ls="--", lw=1.2)
+    ax.text(-5.15, ax.get_ylim()[1] * 0.92, r"spec limit $10^{-5}$", ha="right", fontsize=8.5)
+    ax.set_xlabel(
+        r"$\log_{10}\,|\lambda_{2,\mathrm{rank\text{-}1}}-\lambda_{2,\mathrm{exact}}|\,/\,\lambda_{2,\mathrm{exact}}$"
+    )
+    ax.set_ylabel("count (1,000 perturbations each)")
+    ax.set_title(r"(a) Relative error of $\lambda_2$ vs. scipy.linalg.eigh")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    ax = axs[1]
+    ks = sorted(set(np.concatenate([r["iters"] for r in res.values()]).tolist()))
+    wd = 0.38
+    for off, (lab, r) in zip((-wd / 2, wd / 2), res.items()):
+        cnt = [int((r["iters"] == k).sum()) for k in ks]
+        ax.bar(
+            np.array(ks) + off,
+            cnt,
+            wd,
+            color=cols[lab],
+            label=f"{lab} (mean {r['iters'].mean():.2f}, max {r['iters'].max()})",
+        )
+    ax.set_xticks(ks)
+    ax.set_xlabel("Newton-Raphson iterations (function evaluations)")
+    ax.set_ylabel("count")
+    ax.set_title("(b) Measured iterations to tolerance $10^{-6}$")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    ax.set_ylim(0, ax.get_ylim()[1] * 1.18)
+    ax = axs[2]
+    for lab, r in res.items():
+        ax.scatter(
+            r["dw"], np.maximum(r["abs_err"], 1e-17), s=7, alpha=0.45, color=cols[lab], label=lab
+        )
+    ax.set_yscale("log")
+    ax.set_xlabel(r"edge-weight change $\Delta w$ (S)")
+    ax.set_ylabel(r"$|\lambda_{2,\mathrm{rank\text{-}1}}-\lambda_{2,\mathrm{exact}}|$")
+    ax.set_title(r"(c) Absolute error vs. perturbation size")
+    ax.legend(frameon=False, fontsize=8.5, markerscale=2)
+    fig.tight_layout()
+    save(fig, path)
+
+
+def fig_transient(Tb, Ts, mb, ms, path, subtitle):
+    fig, axs = plt.subplots(1, 2, figsize=(12.6, 4.8), sharey=True)
+    for ax, T, m, ttl in (
+        (axs[0], Tb, mb, "Legacy thermal breaker (Mode 0)"),
+        (axs[1], Ts, ms, "Spectral Tie-Line Selection (Mode 1)"),
+    ):
+        t = T["t_ms"]
+        ax.axvline(20, color="#555", ls="--", lw=1.1)
+        ax.axhline(9.0, color="#999", ls=":", lw=1.2)
+        ax.text(99, 9.12, "9 V brownout", ha="right", fontsize=8, color="#666")
+        ax.plot(t, T["V5"], color=C_A, lw=1.9, label=r"$V_5$ critical load")
+        ax.plot(t, T["V6"], color=C_B, lw=1.9, label=r"$V_6$ pump bus")
+        for tt, f in zip(t, T["fired"]):
+            if f >= 0:
+                ax.axvline(tt, color=C_C, lw=1.3)
+                ax.text(
+                    tt + 0.7,
+                    0.4 + 0.9 * (int(f) - 4),
+                    ["T14", "T34", "T36"][int(f) - 4] + " closes",
+                    color=C_C,
+                    fontsize=8,
+                    rotation=90,
+                    va="bottom",
+                )
+        ax.set_title(ttl)
+        ax.set_xlabel("time (ms)")
+        ax.set_xlim(0, 100)
+        ax.set_ylim(-4.5, 13.5)
+        ax.grid(alpha=0.15)
+        v6, v5 = m["V6"], m["V5"]
+        txt = (
+            rf"$V_5$: {v5['pre_V']:.2f} V pre-fault, min {v5['min_V']:.2f} V, final {v5['final_V']:.2f} V"
+            "\n"
+            rf"$V_6$: {v6['pre_V']:.2f} V pre-fault, min {v6['min_V']:.2f} V, final {v6['final_V']:.2f} V"
+            "\n"
+            + (
+                f"first tie closure {m['tie_closures'][0]['after_event_ms']:+.1f} ms after fault"
+                if m["tie_closures"]
+                else "no tie closure"
+            )
+        )
+        if m.get("detect_ms") is not None:
+            ax.axvline(20 + m["detect_ms"], color="#7c3aed", lw=1.0, ls="-.")
+            ax.text(
+                20 + m["detect_ms"] + 0.7,
+                12.3,
+                "fault detected",
+                color="#7c3aed",
+                fontsize=8,
+                rotation=90,
+                va="top",
+            )
+        ax.text(
+            0.98,
+            0.04,
+            txt,
+            transform=ax.transAxes,
+            ha="right",
+            va="bottom",
+            fontsize=8,
+            bbox=dict(fc="white", ec="#bbb", boxstyle="round,pad=0.3"),
+        )
+    axs[0].set_ylabel("bus voltage (V)")
+    axs[0].legend(frameon=False, loc="lower left", fontsize=8.5)
+    axs[0].text(20.8, 12.55, "pump surge + e24 fault", fontsize=8, color="#444")
+    fig.suptitle(subtitle, fontsize=10.5, y=1.02)
+    fig.tight_layout()
+    save(fig, path)
+
+
+# ------------------------------------------------------------------ disconnected-baseline suite (lambda_2 = 0 at start)
+def _lap_edges(n, edges):
+    L = np.zeros((n, n))
+    for i, j, w in edges:
+        L[i, i] += w
+        L[j, j] += w
+        L[i, j] -= w
+        L[j, i] -= w
+    return L
+
+
+def disconnected_cases(rng, n_each=(400, 300, 300)):
+    """(L, p, q, dw) with lambda_2(L) = 0.  A: two feeders + a joining tie.  B: weight change inside a component (lambda_2 stays 0).
+    C: random 6-node graphs with 2-3 components, random rank-one edge between random nodes."""
+    cases = []
+    feeders = [(0, 2), (2, 4), (1, 3), (3, 5)]
+    for k in range(n_each[0] + n_each[1]):
+        L = _lap_edges(6, [(i, j, 12 * (0.3 + 0.7 * rng.random())) for i, j in feeders])
+        if k < n_each[0]:
+            p, q = [(0, 3), (2, 3), (2, 5)][rng.integers(3)]
+            dw = 12.0
+        else:
+            i, j = feeders[rng.integers(4)]
+            p, q = i, j
+            w = -L[i, j]
+            dw = -0.9 * w + (12 + 0.9 * w) * rng.random()
+        cases.append((L, p, q, dw, "A_join" if k < n_each[0] else "B_intra"))
+    for k in range(n_each[2]):
+        nc = int(rng.integers(2, 4))
+        lab = rng.integers(0, nc, 6)
+        while len(set(lab)) < 2:
+            lab = rng.integers(0, nc, 6)
+        edges = [
+            (i, j, 12 * (0.2 + rng.random()))
+            for i in range(6)
+            for j in range(i + 1, 6)
+            if lab[i] == lab[j] and rng.random() < 0.7
+        ]
+        L = _lap_edges(6, edges)
+        p, q = rng.choice(6, 2, replace=False)
+        dw = 12 * (0.3 + 0.7 * rng.random())
+        cases.append((L, int(p), int(q), dw, "C_random"))
+    return cases
+
+
+def disconnected_suite(exe32, exe64, rng):
+    cases = disconnected_cases(rng)
+    inp = [str(len(cases))]
+    ref = []
+    for L, p, q, dw, _ in cases:
+        inp.append("6")
+        inp += [" ".join(f"{x:.17g}" for x in r) for r in L]
+        inp.append(f"{p} {q} {dw:.17g}")
+        a = np.zeros(6)
+        a[p] = 1
+        a[q] = -1
+        l0 = eigh(L, eigvals_only=True)
+        lam1 = eigh(L + dw * np.outer(a, a), eigvals_only=True)
+        ref.append((l0[1], lam1[1]))
+    ref = np.array(ref)
+    text = "\n".join(inp) + "\n"
+    out = {}
+    for tag, exe in (("float32", exe32), ("float64", exe64)):
+        r = subprocess.run(
+            [exe, "secbatch"], input=text, capture_output=True, text=True, check=True
+        ).stdout.split()
+        v = np.array(r, float).reshape(-1, 3)
+        err = np.abs(v[:, 0] - ref[:, 1])
+        out[tag] = dict(abs_err=err, iters=v[:, 1].astype(int), sweeps=v[:, 2].astype(int))
+    kinds = np.array([c[4] for c in cases])
+    summ = dict(n=len(cases), start_lambda2_max=float(ref[:, 0].max()))
+    for tag, o in out.items():
+        summ[tag] = dict(
+            max_abs_err=float(o["abs_err"].max()),
+            median_abs_err=float(np.median(o["abs_err"])),
+            iters_mean=float(o["iters"].mean()),
+            iters_max=int(o["iters"].max()),
+            jacobi_sweeps_mean=float(o["sweeps"].mean()),
+            jacobi_sweeps_max=int(o["sweeps"].max()),
+            by_kind={
+                k: dict(
+                    max_abs_err=float(o["abs_err"][kinds == k].max()), n=int((kinds == k).sum())
+                )
+                for k in sorted(set(kinds))
+            },
+        )
+    summ["lambda2_exact_after"] = {
+        k: dict(min=float(ref[kinds == k, 1].min()), max=float(ref[kinds == k, 1].max()))
+        for k in sorted(set(kinds))
+    }
+    return summ, out, ref[:, 1], kinds
+
+
+def fig_disconnected(out, ref, kinds, path):
+    fig, axs = plt.subplots(1, 3, figsize=(13.2, 4.2))
+    cols = {"A_join": C_A, "B_intra": C_B, "C_random": C_C}
+    ax = axs[0]
+    for k, c in cols.items():
+        m = kinds == k
+        ax.scatter(
+            ref[m],
+            out["float32"]["abs_err"][m] + 1e-12,
+            s=8,
+            alpha=0.5,
+            color=c,
+            label={
+                "A_join": "A: feeder pair + joining tie",
+                "B_intra": "B: weight change inside a feeder (stays 0)",
+                "C_random": "C: random 2-3 component graphs",
+            }[k],
+        )
+    ax.set_yscale("log")
+    ax.set_xlabel(r"exact $\lambda_{2,\mathrm{new}}$ (scipy.linalg.eigh)")
+    ax.set_ylabel(r"$|\lambda_{2,\mathrm{C++}}-\lambda_{2,\mathrm{eigh}}|$  (float32)")
+    ax.set_title(r"(a) Start graph has $\lambda_2=0$: error vs. exact value")
+    ax.legend(frameon=False, fontsize=7.5, markerscale=2)
+    ax = axs[1]
+    for tag, c in (("float32", C_A), ("float64", C_D)):
+        e = np.maximum(out[tag]["abs_err"], 1e-17)
+        ax.hist(
+            np.log10(e),
+            bins=40,
+            alpha=0.6,
+            color=c,
+            label=f"{tag}  (max {out[tag]['abs_err'].max():.1e})",
+        )
+    ax.set_xlabel(r"$\log_{10}\,|\lambda_{2,\mathrm{C++}}-\lambda_{2,\mathrm{eigh}}|$")
+    ax.set_ylabel("count")
+    ax.set_title("(b) Absolute error distribution")
+    ax.legend(frameon=False, fontsize=8.5)
+    ax = axs[2]
+    ks = sorted(set(out["float32"]["iters"].tolist()))
+    wd = 0.38
+    for off, tag, c in ((-wd / 2, "float32", C_A), (wd / 2, "float64", C_D)):
+        it = out[tag]["iters"]
+        ax.bar(
+            np.array(ks) + off,
+            [int((it == k).sum()) for k in ks],
+            wd,
+            color=c,
+            label=f"{tag} (mean {it.mean():.2f}, max {it.max()})",
+        )
+    ax.set_xticks(ks)
+    ax.set_xlabel("Newton iterations")
+    ax.set_ylabel("count")
+    ax.set_title("(c) Iterations, disconnected start")
+    ax.legend(frameon=False, fontsize=8.5)
+    fig.suptitle(
+        "Spectral Tie-Line Selection: rank-one secular solver on disconnected baselines (1,000 cases, C++ vs scipy.linalg.eigh)",
+        fontsize=10.5,
+        y=1.02,
+    )
+    fig.tight_layout()
+    save(fig, path)
+
+
+# ------------------------------------------------------------------ Monte Carlo sweeps (C++ plant)
+# Equal budget of ONE tie for every selecting controller; two unbudgeted references (spectral with unlimited ties, close all three ties).
+MODES = {
+    0: "Legacy thermal breaker (0 ties)",
+    1: "Spectral, 1 tie",
+    2: "Random tie, 1 tie",
+    3: "Brute-force ODE (40 ms, V5+V6), 1 tie",
+    4: "Oracle (recovery metric, 80 ms), 1 tie",
+    5: "Spectral, unlimited (ref.)",
+    6: "Close all 3 ties (ref.)",
+}
+FAULTS = {0: "e13", 1: "e24", 2: "e35", 3: "e46"}
+BUDGETED = [1, 2, 3, 4]
+
+
+def run_sweep(exe, n, seed=12345, **kw):
+    import io, pandas as pd
+
+    args = [exe, "sweep", "--n", str(n), "--seed", str(seed)]
+    for k, v in kw.items():
+        args += ["--" + k, str(v)]
+    return pd.read_csv(
+        io.StringIO(subprocess.run(args, check=True, capture_output=True, text=True).stdout)
+    )
+
+
+def corr(x, y):
+    from scipy.stats import spearmanr
+
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if len(x) < 3 or x.std() < 1e-12 or y.std() < 1e-12:
+        return dict(r=None, R2=None, rho=None, n=int(len(x)))
+    r = float(np.corrcoef(x, y)[0, 1])
+    return dict(r=r, R2=r * r, rho=float(spearmanr(x, y)[0]), n=int(len(x)))
+
+
+def sweep_tables(d):
+    d = d.copy()
+    d["rec_V6"] = d.V6_final >= 0.8 * d.V6_pre
+    d["rec_V5"] = d.V5_final >= 0.9 * d.V5_pre
+    d["rec"] = d.rec_V5 & d.rec_V6
+    tab = []
+    for f in range(4):
+        for m in range(7):
+            g = d[(d.fault == f) & (d["ctrl"] == m)]
+            det = g[g.detect_ms >= 0]
+            ft = g[g.first_tie_ms >= 0]
+            tab.append(
+                dict(
+                    fault=FAULTS[f],
+                    ctrl=m,
+                    mode=MODES[m],
+                    n=len(g),
+                    V5_final=float(g.V5_final.mean()),
+                    V6_final=float(g.V6_final.mean()),
+                    V6_final_p10=float(g.V6_final.quantile(0.1)),
+                    rec_both=float(g.rec.mean()),
+                    rec_V5=float(g.rec_V5.mean()),
+                    rec_V6=float(g.rec_V6.mean()),
+                    ties_closed=float(g.n_ties.mean()),
+                    peak_tie_A=float(g.peak_tie_A.mean()),
+                    peak_tie_A_max=float(g.peak_tie_A.max()),
+                    ms_over_imax=float(g.ms_over_imax.mean()),
+                    detected=float(len(det) / len(g)),
+                    detect_ms=float(det.detect_ms.mean()) if len(det) else None,
+                    first_tie_ms=float(ft.first_tie_ms.mean()) if len(ft) else None,
+                )
+            )
+    return d, tab
+
+
+def detection_consistency(d):
+    """Same seed per (fault, load) and the detector sees the same noisy currents until the first action, so the FIRST detection time must be identical across controllers."""
+    g = d.groupby(["fault", "isurge"]).detect_ms.nunique()
+    return dict(
+        groups=int(len(g)),
+        groups_with_differing_first_detection=int((g > 1).sum()),
+        false_detections_before_fault=int(d.false_det.sum()),
+        runs_never_detected=int((d.detect_ms < 0).sum()),
+        mean_first_detection_ms=float(d[d.detect_ms >= 0].detect_ms.mean()),
+    )
+
+
+def lambda2_correlation(d):
+    res = {}
+    for scope, sel in (
+        ("spectral_1_tie", d[d["ctrl"] == 1]),
+        ("all_closing_controllers", d[d["ctrl"] > 0]),
+        ("spectral_unlimited", d[d["ctrl"] == 5]),
+    ):
+        e = {}
+        for f in range(4):
+            g = sel[sel.fault == f]
+            e[FAULTS[f]] = dict(V5=corr(g.lam2_post, g.V5_final), V6=corr(g.lam2_post, g.V6_final))
+        e["pooled"] = dict(
+            V5=corr(sel.lam2_post, sel.V5_final), V6=corr(sel.lam2_post, sel.V6_final)
+        )
+        live = sel[sel.fault != 2]
+        e["pooled_excluding_e35"] = dict(
+            V5=corr(live.lam2_post, live.V5_final), V6=corr(live.lam2_post, live.V6_final)
+        )
+        res[scope] = e
+    return res
+
+
+def fig_lambda2_voltage(d, cor, path):
+    fig, axs = plt.subplots(1, 2, figsize=(12.6, 4.8))
+    fc = {0: C_A, 1: C_B, 2: "#868e96", 3: C_C}
+    sel = d[d["ctrl"] > 0]
+    for ax, col, lab in (
+        (axs[0], "V5_final", r"final $V_5$ (V)"),
+        (axs[1], "V6_final", r"final $V_6$ (V)"),
+    ):
+        for f in range(4):
+            g = sel[sel.fault == f]
+            ax.scatter(
+                g.lam2_post, g[col], s=9, alpha=0.45, color=fc[f], label=f"fault {FAULTS[f]}"
+            )
+        c = corr(sel.lam2_post, sel[col])
+        k = "V5" if col == "V5_final" else "V6"
+        cs = cor["spectral_1_tie"]["pooled"][k]
+        ax.set_xlabel(r"post-closure $\lambda_2$ (S)")
+        ax.set_ylabel(lab)
+        ax.grid(alpha=0.15)
+        ax.set_title(rf"{'(a)' if k == 'V5' else '(b)'} $\lambda_2$ vs. {lab[6:-4]}")
+        f_ = lambda q: (
+            "n/a"
+            if q["r"] is None
+            else f"Pearson r={q['r']:+.2f} (R²={q['R2']:.2f}), Spearman ρ={q['rho']:+.2f}"
+        )
+        ax.text(
+            0.02,
+            0.97,
+            f"all closing controllers (n={c['n']}):\n  {f_(c)}\nspectral, 1 tie (n={cs['n']}):\n  {f_(cs)}",
+            transform=ax.transAxes,
+            va="top",
+            fontsize=8,
+            bbox=dict(fc="white", ec="#bbb", boxstyle="round,pad=0.3"),
+        )
+    axs[0].legend(frameon=False, fontsize=8.5, loc="center right", markerscale=2)
+    fig.suptitle(
+        r"Does $\lambda_2$ predict voltage?  Every single-edge fault x random pump load (2-10 A) x 6 closing controllers, C++ ODE plant",
+        fontsize=10.5,
+        y=1.02,
+    )
+    fig.tight_layout()
+    save(fig, path)
+
+
+def fig_controllers(tab, path):
+    import pandas as pd
+
+    t = pd.DataFrame(tab)
+    fig, axs = plt.subplots(1, 3, figsize=(14.4, 4.6))
+    mc = ["#999999", C_D, "#868e96", C_B, "#111111", "#c4b5fd", C_C]
+    wd = 0.12
+    for ax, col, ttl, yl in (
+        (
+            axs[0],
+            "rec_both",
+            "(a) Recovered fraction (V5 >= 90 %, V6 >= 80 % of pre-fault)",
+            "fraction of runs",
+        ),
+        (axs[1], "V6_final", r"(b) Mean final $V_6$ (pump bus)", "V"),
+        (axs[2], "peak_tie_A", "(c) Mean peak tie-line current", "A"),
+    ):
+        for k in range(7):
+            ax.bar(
+                np.arange(4) + (k - 3) * wd,
+                [
+                    float(t[(t.fault == FAULTS[f]) & (t["ctrl"] == k)][col].iloc[0])
+                    for f in range(4)
+                ],
+                wd,
+                color=mc[k],
+                label=MODES[k],
+                hatch="//" if k in (5, 6) else None,
+                edgecolor="white" if k not in (5, 6) else "#555",
+            )
+        ax.set_xticks(range(4))
+        ax.set_xticklabels([f"fault {FAULTS[f]}" for f in range(4)])
+        ax.set_title(ttl, fontsize=9.5)
+        ax.set_ylabel(yl)
+    axs[0].legend(frameon=False, fontsize=6.8, loc="upper left", bbox_to_anchor=(0, 1.0))
+    axs[0].set_ylim(0, 1.6)
+    fig.suptitle(
+        "Spectral Tie-Line Selection vs. baselines at an EQUAL BUDGET of one tie (hatched bars: unbudgeted references), C++ ODE plant",
+        fontsize=10.5,
+        y=1.02,
+    )
+    fig.tight_layout()
+    save(fig, path)
+
+
+# ------------------------------------------------------------------ engineering-log validation (v1 / v2 / v3)
+def rk4_demo(rline, h=1e-4, tend=3e-3, ties_closed=True):
+    """Explicit RK4 on the same 6-bus RC network with ties T34 closed (v2 failure case). Returns time, V array (may blow up)."""
+    EA = [0, 1, 2, 3, 0, 2, 2]
+    EB = [2, 3, 4, 5, 3, 3, 5]
+    Wt = 12.0
+    C = 1e-3
+    g = np.array([1 / rline] * 4 + [0.0, Wt if ties_closed else 0.0, 0.0])
+    G = np.zeros((6, 6))
+    for e in range(7):
+        i, j = EA[e], EB[e]
+        G[i, i] += g[e]
+        G[j, j] += g[e]
+        G[i, j] -= g[e]
+        G[j, i] -= g[e]
+    G[0, 0] += 1 / 0.15
+    G[1, 1] += 1 / 0.15
+    G[4, 4] += 1 / 6.0
+    b = np.array([12 / 0.15, 12 / 0.15, 0, 0, 0, 0])
+    f = lambda V: (b - G @ V) / C
+    V = np.full(6, 6.0)
+    out = [V.copy()]
+    for _ in range(int(round(tend / h))):
+        k1 = f(V)
+        k2 = f(V + 0.5 * h * k1)
+        k3 = f(V + 0.5 * h * k2)
+        k4 = f(V + h * k3)
+        V = V + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        out.append(V.copy())
+        if not np.all(np.isfinite(V)) or np.abs(V).max() > 1e12:
+            break
+    rho = float(np.abs(np.linalg.eigvals(G / C)).max()) * h
+    return np.arange(len(out)) * h * 1e3, np.array(out), rho
+
+
+def be_convergence(exe):
+    """Backward-Euler step-size error against a 40-sub-step reference (default is nsub = 5). Errors are on the voltages, the peak tie current and V6's minimum."""
+    ref = run_transient(exe, mode=1, rline=1.0, noise=0, nsub=40, tend=100)
+    pk = lambda T: float(
+        max(np.abs(T["I14"]).max(), np.abs(T["I34"]).max(), np.abs(T["I36"]).max())
+    )
+    v6min = lambda T: float(T["V6"][T["t_ms"] > 20].min())
+    rows = []
+    for ns in (1, 2, 3, 5, 10, 20):
+        T = run_transient(exe, mode=1, rline=1.0, noise=0, nsub=ns, tend=100)
+        rows.append(
+            dict(
+                nsub=ns,
+                max_err_V=float(
+                    max(np.abs(T[k] - ref[k]).max() for k in ("V1", "V2", "V3", "V4", "V5", "V6"))
+                ),
+                max_err_V5V6_after_event=float(
+                    max(np.abs(T[k] - ref[k])[T["t_ms"] > 20].max() for k in ("V5", "V6"))
+                ),
+                peak_tie_A=pk(T),
+                peak_tie_A_ref=pk(ref),
+                V6_min=v6min(T),
+                V6_min_ref=v6min(ref),
+                V6_final=float(T["V6"][-1]),
+                V6_final_ref=float(ref["V6"][-1]),
+            )
+        )
+    return rows
+
+
+def softstart_study(exe):
+    out = {}
+    ramps = [0, 0.25, 0.5, 1.0, 2.0]
+    T = {}
+    for r in ramps:
+        T[r] = run_transient(exe, mode=1, noise=1, ramp=r, tend=100)
+        m = transient_metrics(T[r])
+        out[str(r)] = dict(
+            peak_tie_A=m["peak_tie_current_A"],
+            V6_min=m["V6"]["min_V"],
+            V6_final=m["V6"]["final_V"],
+            V5_final=m["V5"]["final_V"],
+            first_tie_ms=m["tie_closures"][0]["after_event_ms"] if m["tie_closures"] else None,
+        )
+    nodi = run_transient(exe, mode=0, noise=1, diode=0, tend=100)
+    di = run_transient(exe, mode=0, noise=1, diode=1, tend=100)
+    out["diode"] = dict(
+        V6_min_without=float(nodi["V6"][nodi["t_ms"] > 20].min()),
+        V6_min_with=float(di["V6"][di["t_ms"] > 20].min()),
+    )
+    return out, T, nodi, di
+
+
+def fig_softstart(T, nodi, di, study, path):
+    fig, axs = plt.subplots(1, 3, figsize=(13.6, 4.4))
+    t0 = T[0]["t_ms"]
+    ax = axs[0]
+    for r, c in ((0, C_B), (1.0, C_C)):
+        ax.plot(
+            T[r]["t_ms"],
+            np.abs(T[r]["I34"]),
+            color=c,
+            lw=1.8,
+            label=("instant closure" if r == 0 else "soft start (1 ms ramp)")
+            + f": peak {study[str(r)]['peak_tie_A']:.1f} A",
+        )
+    ax.set_xlim(18, 40)
+    ax.set_xlabel("time (ms)")
+    ax.set_ylabel(r"$|I_{T34}|$ (A)")
+    ax.set_title("(a) Tie-line inrush at closure")
+    ax.legend(frameon=False, fontsize=8.5)
+    ax.grid(alpha=0.15)
+    ax = axs[1]
+    rs = [0, 0.25, 0.5, 1.0, 2.0]
+    ax.bar(range(len(rs)), [study[str(r)]["peak_tie_A"] for r in rs], color=[C_B] + [C_C] * 4)
+    for i, r in enumerate(rs):
+        ax.text(
+            i,
+            study[str(r)]["peak_tie_A"] + 0.6,
+            f"{study[str(r)]['peak_tie_A']:.1f}",
+            ha="center",
+            fontsize=8.5,
+        )
+    ax.set_xticks(range(len(rs)))
+    ax.set_xticklabels(["0\n(instant)"] + [f"{r}" for r in rs[1:]])
+    ax.set_xlabel("ramp time (ms)")
+    ax.set_ylabel("peak tie current (A)")
+    ax.set_title("(b) Peak inrush vs. ramp time (measured)")
+    ax = axs[2]
+    ax.plot(
+        nodi["t_ms"],
+        nodi["V6"],
+        color=C_B,
+        lw=1.8,
+        label=f"no freewheel diode: min {study['diode']['V6_min_without']:.2f} V",
+    )
+    ax.plot(
+        di["t_ms"],
+        di["V6"],
+        color=C_C,
+        lw=1.8,
+        label=f"freewheel diode: min {study['diode']['V6_min_with']:.2f} V",
+    )
+    ax.axhline(0, color="#888", lw=0.8)
+    ax.set_xlim(18, 40)
+    ax.set_xlabel("time (ms)")
+    ax.set_ylabel(r"$V_6$ (V)")
+    ax.set_title(r"(c) Pump-bus kickback after e24 opens (legacy mode)")
+    ax.legend(frameon=False, fontsize=8.5, loc="upper right")
+    ax.grid(alpha=0.15)
+    fig.suptitle(
+        "Engineering log v3: soft-start tie closure and freewheel diode, measured on the C++ ODE plant",
+        fontsize=10.5,
+        y=1.02,
+    )
+    fig.tight_layout()
+    save(fig, path)
+
+
+def fig_iterlog(bench, rk, bec, path):
+    fig, axs = plt.subplots(1, 3, figsize=(13.6, 4.4))
+    ax = axs[0]
+    ks = list(range(16))
+    wd = 0.4
+    ax.bar(
+        np.array(ks) - wd / 2,
+        bench["v1"]["iter_hist"],
+        wd,
+        color=C_B,
+        label=f"v1: plain Newton on f ({bench['v1']['cap_hits']} / {bench['n_trials']} hit the 12-iteration cap)",
+    )
+    ax.bar(
+        np.array(ks) + wd / 2,
+        bench["v3"]["iter_hist"],
+        wd,
+        color=C_C,
+        label=f"v3: pole-scaled g + bracket ({bench['v3']['cap_hits']} hit the cap)",
+    )
+    ax.set_xlim(1.5, 12.8)
+    ax.set_xlabel("Newton iterations (12 = cap)")
+    ax.set_ylabel("count (float32, 1,000 trials)")
+    ax.set_title("(a) v1 -> v3: secular root finding")
+    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    ax = axs[1]
+    for (t, V, rho), (lab, c) in zip(
+        rk,
+        (
+            ("explicit RK4, $R_{ij}=1.0\\ \\Omega$", C_A),
+            ("explicit RK4, $R_{ij}=0.1\\ \\Omega$", C_B),
+        ),
+    ):
+        y = np.maximum(np.abs(V[:, 5]) if V.shape[0] > 1 else [1], 1e-3)
+        ax.semilogy(
+            t,
+            y,
+            color=c,
+            lw=1.8,
+            label=f"{lab}: $h\\lambda_{{max}}$={rho:.2f}"
+            + (" (stable)" if rho < 2.78 else " (diverges)"),
+        )
+    ax.set_xlabel("time (ms)")
+    ax.set_ylabel(r"$|V_6|$ (V), tie T34 closed")
+    ax.set_title("(b) v2: RK4 at 0.1 ms is stiffness-limited")
+    ax.legend(frameon=False, fontsize=8)
+    ax = axs[2]
+    ax.loglog(
+        [r["nsub"] for r in bec], [max(r["max_err_V"], 1e-9) for r in bec], "o-", color=C_C, lw=1.8
+    )
+    ax.set_xlabel("backward-Euler sub-steps per 0.1 ms")
+    ax.set_ylabel("max |V - V_ref| over 100 ms (V)")
+    ax.set_title("(c) v2: backward-Euler convergence (ref: 40 sub-steps)")
+    ax.grid(alpha=0.2, which="both")
+    fig.suptitle(
+        "Engineering iterations log: validation of v1 (Newton bracket), v2 (stiff integrator) and the v3 plant",
+        fontsize=10.5,
+        y=1.02,
+    )
+    fig.tight_layout()
+    save(fig, path)
+
+
+# ------------------------------------------------------------------ scaled testbed: N = 24 / 30 nodes, k of M ties (DC steady state)
+from itertools import combinations
+from scipy.stats import spearmanr
+
+
+class Testbed:
+    """F radial feeders of Lf nodes (12 V source behind 0.15 ohm at each head, line 2 S, random resistive loads 0.05-0.35 S), joined by an
+    always-closed ring of 'backbone' ties between feeder heads' neighbours, plus M standby ties (6 S) between nodes of different feeders.
+    A random line is severed; the controller may close k standby ties. Evaluation is the exact DC steady state (linear solve), not an ODE.
+    """
+
+    def __init__(self, F, Lf, M, rng):
+        self.F, self.Lf, self.N = F, Lf, F * Lf
+        N = self.N
+        self.rng = rng
+        self.lines = [(f * Lf + i, f * Lf + i + 1) for f in range(F) for i in range(Lf - 1)]
+        self.g_line = 2.0
+        self.g_tie = 6.0
+        self.g_src = 1 / 0.15
+        self.V0 = 12.0
+        self.src = np.zeros(N)
+        self.src[[f * Lf for f in range(F)]] = self.g_src
+        self.backbone = [
+            (f * Lf + Lf // 2, ((f + 1) % F) * Lf + Lf // 2) for f in range(F)
+        ]  # closed ring through the feeder midpoints
+        feeder = lambda n: n // Lf
+        cand = set()
+        while len(cand) < M:
+            a, b = rng.integers(0, N, 2)
+            if (
+                feeder(a) != feeder(b)
+                and (a, b) not in cand
+                and (b, a) not in cand
+                and (min(a, b), max(a, b)) not in [tuple(sorted(x)) for x in self.backbone]
+            ):
+                cand.add((int(min(a, b)), int(max(a, b))))
+        self.ties = sorted(cand)
+        self.M = M
+
+    def edges(self, severed, closed_ties):
+        E = [(a, b, self.g_line) for (a, b) in self.lines if (a, b) != severed]
+        E += [(a, b, self.g_tie) for (a, b) in self.backbone] + [
+            (a, b, self.g_tie) for (a, b) in closed_ties
+        ]
+        return E
+
+    @staticmethod
+    def lap(N, E):
+        L = np.zeros((N, N))
+        for a, b, w in E:
+            L[a, a] += w
+            L[b, b] += w
+            L[a, b] -= w
+            L[b, a] -= w
+        return L
+
+    def volts(self, E, gload):
+        Mx = self.lap(self.N, E) + np.diag(self.src + gload)
+        return np.linalg.solve(Mx + 1e-9 * np.eye(self.N), self.src * self.V0)
+
+    def metric(self, V, Vpre):
+        ok = V >= 0.9 * Vpre
+        return float(ok.mean()), float(np.mean(np.clip(V / Vpre, 0, 1.2))), float(V.min())
+
+
+def greedy_lambda2(tb, severed, gload, k):
+    """Spectral selection: k greedy steps; each step eigendecomposes L once and scores every open tie by the rank-one secular root.
+    Ties that join two components (remove a zero eigenvalue) are preferred, as in solver.cpp."""
+    closed = []
+    N = tb.N
+    its = 0
+    for _ in range(k):
+        L = Testbed.lap(N, tb.edges(severed, closed))
+        lam, U = eigh(L)
+        best = None
+        opens = [t for t in tb.ties if t not in closed]
+        scores = []
+        for p, q in opens:
+            c = (U[p] - U[q]) ** 2
+            l2, it = secular_lambda2(lam, c, tb.g_tie)
+            its += it
+            joins = float(c[lam < 1e-7].sum()) > 1e-6
+            scores.append((joins, l2, (p, q)))
+        anyj = any(s[0] for s in scores)
+        cands = [s for s in scores if s[0] == anyj]
+        pick = max(cands, key=lambda s: s[1])[2]
+        closed.append(pick)
+    return closed
+
+
+def greedy_sm(tb, severed, gload, k, kind):
+    """Sherman-Morrison greedy on the DC model (one inverse per step, O(N) per candidate).
+    kind 'reff': minimise sum_i (L_g^{-1})_ii, effective resistance of every node to the source set (L_g = L + diag(src), pseudo-inverse regularised for source-less islands).
+    kind 'volt': maximise the predicted recovered-node count then mean voltage, using V' = V - w Z a (a^T V)/(1 + w a^T Z a), Z = (L + diag(src+load))^{-1}.
+    """
+    N = tb.N
+    closed = []
+    for _ in range(k):
+        E = tb.edges(severed, closed)
+        Lm = Testbed.lap(N, E)
+        if kind == "reff":
+            Z = np.linalg.inv(Lm + np.diag(tb.src) + 1e-6 * np.eye(N))
+            V = None
+        else:
+            Z = np.linalg.inv(Lm + np.diag(tb.src + gload) + 1e-9 * np.eye(N))
+            V = Z @ (tb.src * tb.V0)
+        best = None
+        for p, q in [t for t in tb.ties if t not in closed]:
+            za = Z[:, p] - Z[:, q]
+            den = 1 + tb.g_tie * (za[p] - za[q])
+            if kind == "reff":
+                s = -float(np.sum(np.diag(Z) - tb.g_tie * za**2 / den))
+            else:
+                Vn = V - tb.g_tie * za * (V[p] - V[q]) / den
+                s = (float(np.sum(Vn >= 0.9 * tb.Vpre)), float(Vn.sum()))
+            if best is None or s > best[0]:
+                best = (s, (p, q))
+        closed.append(best[1])
+    return closed
+
+
+def testbed_suite(F, Lf, M, ks, n_scen, rng, with_corr=True):
+    tb = Testbed(F, Lf, M, rng)
+    N = tb.N
+    names = [
+        "none",
+        "random",
+        "spectral (greedy lambda_2)",
+        "Sherman-Morrison R_eff",
+        "Sherman-Morrison voltage",
+        "oracle (exhaustive)",
+        "all ties (unbudgeted)",
+    ]
+    out = {k: {n: dict(rec=[], vr=[], vmin=[], opt=[], regret=[]) for n in names} for k in ks}
+    corr_rows = []
+    tm = dict(secular=[], eigh=[], reff=[])
+    for _ in range(n_scen):
+        gload = 0.05 + 0.3 * rng.random(N)
+        tb.Vpre = tb.volts(tb.edges(None, []), gload)
+        while True:
+            severed = tb.lines[rng.integers(len(tb.lines))]
+            V0 = tb.volts(tb.edges(severed, []), gload)
+            if (V0 >= 0.9 * tb.Vpre).mean() < 0.95:
+                break  # the fault must actually cost something
+        ev = lambda tl: tb.metric(tb.volts(tb.edges(severed, tl), gload), tb.Vpre)
+        for k in ks:
+            res = {}
+            res["none"] = ev([])
+            idx = rng.choice(M, k, replace=False)
+            res["random"] = ev([tb.ties[i] for i in idx])
+            res["spectral (greedy lambda_2)"] = ev(greedy_lambda2(tb, severed, gload, k))
+            res["Sherman-Morrison R_eff"] = ev(greedy_sm(tb, severed, gload, k, "reff"))
+            res["Sherman-Morrison voltage"] = ev(greedy_sm(tb, severed, gload, k, "volt"))
+            best = max(
+                (ev(list(c)) + (c,) for c in combinations(tb.ties, k)), key=lambda r: (r[0], r[1])
+            )
+            res["oracle (exhaustive)"] = best[:3]
+            res["all ties (unbudgeted)"] = ev(list(tb.ties))
+            for n, r in res.items():
+                o = out[k][n]
+                o["rec"].append(r[0])
+                o["vr"].append(r[1])
+                o["vmin"].append(r[2])
+                o["opt"].append(r[0] >= best[0] - 1e-12)
+                o["regret"].append(best[0] - r[0])
+        if (
+            with_corr and len(corr_rows) < 150
+        ):  # every single candidate tie: score vs resulting voltage, within this scenario
+            L = Testbed.lap(N, tb.edges(severed, []))
+            lam, U = eigh(L)
+            Z = np.linalg.inv(L + np.diag(tb.src) + 1e-6 * np.eye(N))
+            l2s, rs, vm, vmin = [], [], [], []
+            for p, q in tb.ties:
+                l2s.append(secular_lambda2(lam, (U[p] - U[q]) ** 2, tb.g_tie)[0])
+                za = Z[:, p] - Z[:, q]
+                rs.append(
+                    -float(np.sum(np.diag(Z) - tb.g_tie * za**2 / (1 + tb.g_tie * (za[p] - za[q]))))
+                )
+                r = ev([(p, q)])
+                vm.append(r[1])
+                vmin.append(r[2])
+            corr_rows.append(dict(l2=l2s, reff=rs, vm=vm, vmin=vmin))
+    # timing: scoring all M candidate ties of one scenario
+    L = Testbed.lap(N, tb.edges(severed, []))
+    lam, U = eigh(L)
+
+    def t_(f, reps=5):
+        ts = []
+        for _ in range(reps):
+            t0 = time.perf_counter()
+            f()
+            ts.append(time.perf_counter() - t0)
+        return float(np.median(ts) * 1e6)
+
+    tm["secular_us_all_candidates"] = t_(
+        lambda: [secular_lambda2(lam, (U[p] - U[q]) ** 2, tb.g_tie) for p, q in tb.ties]
+    )
+    tm["eigh_us_per_candidate_set"] = t_(
+        lambda: [
+            eigh(
+                L + tb.g_tie * np.outer(np.eye(N)[p] - np.eye(N)[q], np.eye(N)[p] - np.eye(N)[q]),
+                eigvals_only=True,
+            )
+            for p, q in tb.ties
+        ]
+    )
+    Zr = np.linalg.inv(L + np.diag(tb.src) + 1e-6 * np.eye(N))
+    tm["sherman_morrison_reff_us_all_candidates"] = t_(
+        lambda: [
+            -np.sum(
+                np.diag(Zr)
+                - tb.g_tie
+                * (Zr[:, p] - Zr[:, q]) ** 2
+                / (1 + tb.g_tie * (Zr[p, p] + Zr[q, q] - 2 * Zr[p, q]))
+            )
+            for p, q in tb.ties
+        ]
+    )
+    summ = {
+        str(k): {
+            n: dict(
+                recovered_frac=float(np.mean(v["rec"])),
+                mean_V_over_Vpre=float(np.mean(v["vr"])),
+                min_V=float(np.mean(v["vmin"])),
+                optimal_rate=float(np.mean(v["opt"])),
+                mean_regret=float(np.mean(v["regret"])),
+            )
+            for n, v in out[k].items()
+        }
+        for k in ks
+    }
+    cs = {}
+    if corr_rows:
+        for sc in ("l2", "reff"):
+            for tgt in ("vm", "vmin"):
+                sp = [
+                    spearmanr(r[sc], r[tgt])[0]
+                    for r in corr_rows
+                    if np.std(r[sc]) > 1e-12 and np.std(r[tgt]) > 1e-12
+                ]
+                allx = np.concatenate([r[sc] for r in corr_rows])
+                ally = np.concatenate([r[tgt] for r in corr_rows])
+                cs[f"{sc}_vs_{tgt}"] = dict(
+                    spearman_within_scenario_mean=float(np.nanmean(sp)),
+                    spearman_pooled=float(spearmanr(allx, ally)[0]),
+                    pearson_pooled=float(np.corrcoef(allx, ally)[0, 1]),
+                    n_scenarios=len(sp),
+                )
+    return dict(
+        N=N,
+        feeders=F,
+        nodes_per_feeder=Lf,
+        standby_ties=M,
+        scenarios=n_scen,
+        results=summ,
+        ranking_correlation=cs,
+        timing_us=tm,
+        names=names,
+    )
+
+
+def fig_testbed(TB, path):
+    names = TB[0]["names"]
+    cols = ["#999999", "#868e96", C_D, C_B, C_A, "#111111", C_C]
+    fig, axs = plt.subplots(1, len(TB) * 2, figsize=(14, 4.4), sharey=False)
+    ai = 0
+    for tb in TB:
+        ks = sorted(int(k) for k in tb["results"])
+        wd = 0.11
+        for key, ttl in (
+            ("recovered_frac", "recovered nodes (V >= 90 % of pre-fault)"),
+            ("optimal_rate", "scenarios where the budget-k set is optimal"),
+        ):
+            ax = axs[ai]
+            ai += 1
+            for j, n in enumerate(names):
+                if key == "optimal_rate" and n in ("none", "all ties (unbudgeted)"):
+                    continue
+                ax.bar(
+                    np.arange(len(ks)) + (j - 3) * wd,
+                    [tb["results"][str(k)][n][key] for k in ks],
+                    wd,
+                    color=cols[j],
+                    label=n,
+                )
+            ax.set_xticks(range(len(ks)))
+            ax.set_xticklabels([f"k = {k}" for k in ks])
+            ax.set_title(f"N = {tb['N']}: {ttl}", fontsize=8.8)
+            ax.set_ylim(0, 1.05)
+    axs[0].legend(frameon=False, fontsize=7, loc="lower right")
+    fig.suptitle(
+        "Scaled testbed: single line fault, k of M standby ties may be closed (exact DC steady state; random loads and faults)",
+        fontsize=10.5,
+        y=1.02,
+    )
+    fig.tight_layout()
+    save(fig, path)
+
+
+# ------------------------------------------------------------------ main
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=os.path.join(HERE, "results"))
+    ap.add_argument("--quick", action="store_true")
+    args = ap.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    ntr = 100 if args.quick else 1000
+    rng = np.random.default_rng(20261127)
+    P = lambda f: os.path.join(args.out, f)
+    R = dict(
+        title="Spectral Tie-Line Selection",
+        environment=dict(
+            python=platform.python_version(),
+            numpy=np.__version__,
+            scipy=scipy.__version__,
+            matplotlib=matplotlib.__version__,
+            cpu=(
+                subprocess.run(
+                    "lscpu | grep -m1 'Model name'", shell=True, capture_output=True, text=True
+                )
+                .stdout.split(":")[-1]
+                .strip()
+            ),
+            platform=platform.platform(),
+            seed=20261127,
+        ),
+    )
+    print("[1/8] accuracy suites (connected baselines) ...")
+    acc = {}
+    res_fig = {}
+    for lab, gen in (("N=6", microgrid6), ("N=50", microgrid50)):
+        n, edges, w, pairs = gen(rng)
+        ind = accuracy_suite(n, edges, w, pairs, rng, ntr, sequential=False)
+        seq = accuracy_suite(n, edges, w, pairs, rng, ntr, sequential=True)
+        acc[lab] = dict(independent=summarise(ind, n), sequential=summarise(seq, n))
+        res_fig[lab] = ind
+        print(
+            f"   {lab}: independent max rel err {acc[lab]['independent']['max_rel_err']:.2e}, iters mean {acc[lab]['independent']['iters_mean']:.2f} max {acc[lab]['independent']['iters_max']}; sequential max rel err {acc[lab]['sequential']['max_rel_err']:.2e}"
+        )
+    R["accuracy"] = acc
+    print("[2/8] scaling benchmark ...")
+    sizes = (
+        [6, 10, 20, 50, 100]
+        if args.quick
+        else [6, 10, 20, 35, 50, 75, 100, 150, 200, 300, 400, 500]
+    )
+    R["scaling"] = scaling_suite(sizes, rng)
+    for r in R["scaling"]:
+        print(
+            f"   N={r['n']:4d}  eigh {r['t_eigh_us']:9.1f} us | all-roots {r['t_allroots_us']:9.1f} us | secular {r['t_secular_us']:7.1f} us  (iters {r['iters']}, err {r['err_lambda2']:.1e})"
+        )
+    print("[3/8] building solver.cpp, benchmarks, disconnected-baseline suite ...")
+    tmp = tempfile.mkdtemp()
+    exe = build_cpp(tmp)
+    exe_d = os.path.join(tmp, "solver_d")
+    subprocess.run(
+        [
+            "g++",
+            "-O2",
+            "-std=c++17",
+            "-DCTRL_DOUBLE",
+            "-o",
+            exe_d,
+            os.path.join(HERE, "solver.cpp"),
+        ],
+        check=True,
+    )
+    R["cpp_bench_float32"] = json.loads(
+        subprocess.run([exe, "bench"], capture_output=True, text=True, check=True).stdout
+    )
+    R["cpp_bench_float64"] = json.loads(
+        subprocess.run([exe_d, "bench"], capture_output=True, text=True, check=True).stdout
+    )
+    dsum, dout, dref, dkinds = disconnected_suite(exe, exe_d, rng)
+    R["disconnected_baseline"] = dsum
+    print(
+        f"   disconnected: float32 max abs err {dsum['float32']['max_abs_err']:.2e}, float64 {dsum['float64']['max_abs_err']:.2e}; iters mean {dsum['float32']['iters_mean']:.2f} max {dsum['float32']['iters_max']}"
+    )
+    fig_disconnected(dout, dref, dkinds, P("photo4b_disconnected_baseline.png"))
+    print("[4/8] fault transients (C++ ODE, autonomous detection) ...")
+    R["transient"] = {}
+    for tag, rl, isg in (
+        ("spec_R1.0ohm", 1.0, 12 / 1.8),
+        ("variant_R0.1ohm_pump6.67A", 0.1, 12 / 1.8),
+        ("variant_R0.1ohm_pump4A", 0.1, 4.0),
+    ):
+        base = run_transient(exe, mode=0, rline=rl, noise=1, isurge=isg)
+        sp = run_transient(exe, mode=1, rline=rl, noise=1, isurge=isg)
+        mb, ms = transient_metrics(base), transient_metrics(sp)
+        R["transient"][tag] = dict(
+            rline_ohm=rl, pump_locked_rotor_A=isg, baseline_breaker=mb, spectral=ms
+        )
+        print(
+            f"   {tag}: breaker V6 final {mb['V6']['final_V']:.2f} (min {mb['V6']['min_V']:.2f}) | spectral V6 min {ms['V6']['min_V']:.2f} final {ms['V6']['final_V']:.2f}, V5 final {ms['V5']['final_V']:.2f}, detect +{ms['detect_ms']} ms, false detections {ms['false_detections_before_event']}, ties {[(c['tie'], round(c['t_ms'], 1)) for c in ms['tie_closures']]}"
+        )
+        sub = (
+            "Fault recovery, spec line resistance ($R_{ij}=1.0\\ \\Omega$), $I_{lr}=6.67$ A"
+            if rl == 1.0
+            else rf"Fault recovery, variant $R_{{ij}}=0.1\ \Omega$, pump $I_{{lr}}={isg:.2f}$ A"
+            + (" (e46 overloaded before the fault)" if isg > 5 else "")
+        )
+        sub += "  -  autonomous fault detection; C++ ODE plant with sensor noise"
+        fn = {
+            "spec_R1.0ohm": "photo5_fault_recovery.png",
+            "variant_R0.1ohm_pump6.67A": "photo5b_fault_recovery_R0p1ohm_6p67A.png",
+            "variant_R0.1ohm_pump4A": "photo5c_fault_recovery_R0p1ohm_4A.png",
+        }[tag]
+        fig_transient(base, sp, mb, ms, P(fn), sub)
+        for nm, T in (("baseline", base), ("spectral", sp)):
+            np.savetxt(
+                P(f"transient_{tag}_{nm}.csv"),
+                np.column_stack([T[k] for k in T]),
+                delimiter=",",
+                header=",".join(T),
+                comments="",
+            )
+    print("[5/8] engineering log studies (soft start, diode, backward Euler, RK4) ...")
+    study, Tss, nodi, di = softstart_study(exe)
+    R["softstart_study"] = study
+    fig_softstart(Tss, nodi, di, study, P("photo8_softstart_inrush.png"))
+    print(
+        f"   inrush peak: instant {study['0']['peak_tie_A']:.1f} A -> 1 ms ramp {study['1.0']['peak_tie_A']:.1f} A; kickback min {study['diode']['V6_min_without']:.2f} V -> {study['diode']['V6_min_with']:.2f} V"
+    )
+    rk = [rk4_demo(1.0), rk4_demo(0.1)]
+    R["rk4_stiffness"] = [
+        dict(
+            rline=r,
+            h_lambda_max=float(rho),
+            diverged=bool((not np.all(np.isfinite(V))) or np.abs(V).max() > 1e6),
+        )
+        for r, (t, V, rho) in zip((1.0, 0.1), rk)
+    ]
+    bec = be_convergence(exe)
+    R["backward_euler_convergence"] = bec
+    fig_iterlog(R["cpp_bench_float32"], rk, bec, P("photo9_iterations_log.png"))
+    print("[6/8] Monte Carlo fault sweep ...")
+    nl = 20 if args.quick else 200
+    d = run_sweep(exe, nl)
+    d.to_csv(P("fault_sweep_raw.csv"), index=False)
+    d, tab = sweep_tables(d)
+    R["fault_sweep"] = dict(
+        loads_per_fault=nl,
+        load_range_A=[2.0, 10.0],
+        runs=int(len(d)),
+        budget_note="controllers 1-4 may close exactly one tie; 5 and 6 are unbudgeted references",
+        table=tab,
+    )
+    R["detection_consistency"] = detection_consistency(d)
+    print("   detection:", R["detection_consistency"])
+    cor = lambda2_correlation(d)
+    R["lambda2_vs_voltage"] = cor
+    for k in ("spectral_1_tie", "all_closing_controllers"):
+        p = cor[k]["pooled"]
+        print(f"   {k}: pooled V5 {p['V5']}; V6 {p['V6']}")
+    fig_lambda2_voltage(d, cor, P("photo6_lambda2_vs_voltage.png"))
+    fig_controllers(tab, P("photo7_controller_baselines.png"))
+    import pandas as pd
+
+    pd.DataFrame(tab).to_csv(P("fault_sweep_table.csv"), index=False)
+    print("[7/8] scaled testbed (N = 24, 30; k of M ties) ...")
+    ns = 30 if args.quick else 300
+    TB = [
+        testbed_suite(4, 6, 20, (1, 2, 3), ns, np.random.default_rng(777)),
+        testbed_suite(5, 6, 24, (1, 2, 3), ns, np.random.default_rng(778)),
+    ]
+    R["scaled_testbed"] = TB
+    fig_testbed(TB, P("photo10_scaled_testbed.png"))
+    for t in TB:
+        print(
+            f"   N={t['N']}: "
+            + "; ".join(
+                f"k={k}: "
+                + ", ".join(
+                    f"{n.split(' ')[0]}={v['recovered_frac']:.2f}"
+                    for n, v in t["results"][k].items()
+                )
+                for k in ("1", "2")
+            ),
+            t["ranking_correlation"],
+        )
+    print("[8/8] figures ...")
+    fig_architecture(P("photo2_architecture.png"))
+    fig_scaling(
+        R["scaling"],
+        P("photo3_runtime_scaling.png"),
+        f"Measured with numpy/scipy ({R['environment']['python']}) on: {R['environment']['cpu']}; interpreted-Python overhead dominates at small $N$.",
+    )
+    fig_accuracy(res_fig, P("photo4_accuracy_convergence.png"))
+    with open(P("results.json"), "w") as f:
+        json.dump(R, f, indent=2, default=lambda o: o.item() if hasattr(o, "item") else str(o))
+    shutil.rmtree(tmp, ignore_errors=True)
+    print("done ->", args.out)
+
+
+if __name__ == "__main__":
+    main()
+</script>
+<script type="text/plain" id="src-js">// engine.js - physics and controller for the browser simulator.
+// Straight port of solver.cpp in double precision: backward-Euler plant, tie soft-start,
+// freewheel diode, fault detector, and the spectral / random / all-ties / brute-force controllers.
+// It is inlined into index.html and mirrors the C++ build in solver.cpp.
+(function (root) {
+  "use strict";
+  const VNOM = 12.0,
+    RSRC = 0.15,
+    CBUS = 1000e-6,
+    RL5 = 6.0,
+    LPUMP = 15e-3;
+  const IMAX = 4.5,
+    WTIE = 12.0,
+    DT = 1e-4,
+    TTHERM = 15e-3,
+    VF = 0.7,
+    GD = 50.0;
+  const EA = [0, 1, 2, 3, 0, 2, 2],
+    EB = [2, 3, 4, 5, 3, 3, 5];
+  const ENAME = ["e13", "e24", "e35", "e46", "T14", "T34", "T36"];
+
+  // ---- RNG: mulberry32 + Box-Muller (identical to solver.cpp)
+  function Rng(seed) {
+    this.s = seed >>> 0;
+    this.has = false;
+    this.spare = 0;
+  }
+  Rng.prototype.u = function () {
+    this.s = (this.s + 0x6d2b79f5) >>> 0;
+    let t = this.s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  Rng.prototype.gauss = function () {
+    if (this.has) {
+      this.has = false;
+      return this.spare;
+    }
+    let u1 = this.u();
+    const u2 = this.u();
+    if (u1 < 1e-12) u1 = 1e-12;
+    const m = Math.sqrt(-2.0 * Math.log(u1));
+    this.spare = m * Math.sin(6.283185307179586 * u2);
+    this.has = true;
+    return m * Math.cos(6.283185307179586 * u2);
+  };
+
+  // ---- cyclic Jacobi eigensolver, symmetric n x n (n <= 6). A is an array of rows (destroyed).
+  function eigSym(n, A) {
+    const U = [];
+    for (let i = 0; i < n; i++) {
+      U.push(new Array(n).fill(0));
+      U[i][i] = 1;
+    }
+    let frob2 = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) frob2 += A[i][j] * A[i][j];
+    for (let sweep = 0; sweep < 30; sweep++) {
+      let off = 0;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += A[p][q] * A[p][q];
+      if (off <= 1e-30 * frob2) break; // relative Frobenius exit (the old absolute 1e-26 test is gone)
+      for (let p = 0; p < n - 1; p++)
+        for (let q = p + 1; q < n; q++) {
+          if (Math.abs(A[p][q]) < 1e-30) continue;
+          const theta = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+          const t = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+          const c = 1 / Math.sqrt(t * t + 1),
+            s = t * c;
+          for (let k = 0; k < n; k++) {
+            const akp = A[k][p],
+              akq = A[k][q];
+            A[k][p] = c * akp - s * akq;
+            A[k][q] = s * akp + c * akq;
+          }
+          for (let k = 0; k < n; k++) {
+            const apk = A[p][k],
+              aqk = A[q][k];
+            A[p][k] = c * apk - s * aqk;
+            A[q][k] = s * apk + c * aqk;
+          }
+          for (let k = 0; k < n; k++) {
+            const ukp = U[k][p],
+              ukq = U[k][q];
+            U[k][p] = c * ukp - s * ukq;
+            U[k][q] = s * ukp + c * ukq;
+          }
+        }
+    }
+    const idx = [];
+    for (let i = 0; i < n; i++) idx.push(i);
+    idx.sort((a, b) => A[a][a] - A[b][b]);
+    const lam = new Array(n),
+      Us = [];
+    for (let i = 0; i < n; i++) Us.push(new Array(n));
+    for (let k = 0; k < n; k++) {
+      lam[k] = A[idx[k]][idx[k]];
+      for (let i = 0; i < n; i++) Us[i][k] = U[i][idx[k]];
+    }
+    return { lam, U: Us };
+  }
+
+  // ---- rank-one secular solver: 2nd-smallest eigenvalue of L + dw a a^T (see solver.cpp for the derivation notes)
+  function secularLambda2(n, lam, c, dw, tol, maxit) {
+    tol = tol === undefined ? 1e-6 : tol;
+    maxit = maxit === undefined ? 12 : maxit;
+    let iters = 0;
+    const ctol = 1e-14,
+      d = [],
+      p = [],
+      pc = [];
+    let csum = 0;
+    const tolc = 1e-10 * (1 + lam[n - 1]);
+    for (let k = 0; k < n; k++) {
+      if (c[k] > ctol) {
+        csum += c[k];
+        const r = p.length;
+        if (r > 0 && lam[k] - p[r - 1] <= tolc) {
+          p[r - 1] = (p[r - 1] * pc[r - 1] + lam[k] * c[k]) / (pc[r - 1] + c[k]);
+          pc[r - 1] += c[k];
+          d.push(p[r - 1]);
+        } else {
+          p.push(lam[k]);
+          pc.push(c[k]);
+        }
+      } else d.push(lam[k]);
+    }
+    d.sort((a, b) => a - b);
+    const r = p.length,
+      nd = d.length;
+    if (r === 0 || dw === 0) return { value: n >= 2 ? (nd >= 2 ? d[1] : lam[1]) : 0, iters: 0 };
+    function root(j) {
+      let lo, hi, ia, ib;
+      if (dw > 0) {
+        ia = j;
+        ib = j + 1 < r ? j + 1 : -1;
+        lo = p[j];
+        hi = ib >= 0 ? p[ib] : p[r - 1] + dw * csum;
+      } else {
+        ia = j > 0 ? j - 1 : -1;
+        ib = j;
+        lo = ia >= 0 ? p[ia] : 0;
+        hi = p[j];
+      }
+      if (hi - lo <= tol) return 0.5 * (lo + hi);
+      let gp = 0;
+      const g = function (x) {
+        const A = ia >= 0 ? x - p[ia] : 1,
+          B = ib >= 0 ? p[ib] - x : 1;
+        let so = 0,
+          so2 = 0;
+        for (let k = 0; k < r; k++) {
+          if (k === ia || k === ib) continue;
+          const dd = p[k] - x;
+          so += pc[k] / dd;
+          so2 += pc[k] / (dd * dd);
+        }
+        const h = 1 + dw * so;
+        let val = A * B * h;
+        const dA = ia >= 0 ? 1 : 0,
+          dB = ib >= 0 ? -1 : 0;
+        let der = (dA * B + A * dB) * h + A * B * dw * so2;
+        if (ia >= 0) {
+          val += -dw * pc[ia] * B;
+          der += dw * pc[ia] * -dB;
+        }
+        if (ib >= 0) {
+          val += dw * pc[ib] * A;
+          der += dw * pc[ib] * dA;
+        }
+        gp = der;
+        return val;
+      };
+      let x = p[j] + dw * pc[j];
+      if (!(x > lo && x < hi)) x = 0.5 * (lo + hi);
+      for (let it = 0; it < maxit; it++) {
+        const gx = g(x);
+        iters++;
+        const ns = gp !== 0 ? gx / gp : 0;
+        if (gp !== 0 && Math.abs(ns) <= tol && x - ns > lo && x - ns < hi) {
+          x -= ns;
+          break;
+        }
+        if (dw > 0 === gx > 0) hi = x;
+        else lo = x;
+        let xn = gp !== 0 ? x - ns : 0.5 * (lo + hi);
+        if (!(xn > lo && xn < hi)) xn = 0.5 * (lo + hi);
+        x = xn;
+        if (hi - lo <= tol) break;
+      }
+      return x;
+    }
+    const r1 = root(0);
+    const best = d.slice(0, 2);
+    best.push(r1);
+    best.sort((a, b) => a - b);
+    let cand = best.length >= 2 ? best[1] : 0;
+    const need2 = nd === 0 || r1 <= d[0];
+    if (need2 && r >= 2) {
+      const r2 = root(1);
+      const all = d.slice(0, 2);
+      all.push(r1);
+      all.push(r2);
+      all.sort((a, b) => a - b);
+      cand = all[1];
+    }
+    return { value: cand, iters };
+  }
+
+  // ---- Laplacian graph: nodes with a closed edge, plus nodes a standby tie can reach
+  function buildGraph(prm, closed, Im) {
+    const act = [false, false, false, false, false, false];
+    for (let e = 0; e < 7; e++)
+      if (closed[e]) {
+        act[EA[e]] = true;
+        act[EB[e]] = true;
+      }
+    for (let e = 4; e < 7; e++)
+      if (!closed[e]) {
+        act[EA[e]] = true;
+        act[EB[e]] = true;
+      }
+    const map = [],
+      nodes = [];
+    let n = 0;
+    for (let i = 0; i < 6; i++) {
+      if (act[i]) {
+        map.push(n++);
+        nodes.push(i);
+      } else map.push(-1);
+    }
+    const L = [];
+    for (let i = 0; i < n; i++) L.push(new Array(n).fill(0));
+    const w = new Array(7).fill(0);
+    for (let e = 0; e < 7; e++) {
+      if (!closed[e]) continue;
+      if (e < 4) {
+        const x = Im[e] / IMAX,
+          h = 1 - x * x;
+        w[e] = (VNOM / prm.rline) * (h > 0 ? h : 0);
+      } else w[e] = WTIE;
+      const i = map[EA[e]],
+        j = map[EB[e]];
+      L[i][i] += w[e];
+      L[j][j] += w[e];
+      L[i][j] -= w[e];
+      L[j][i] -= w[e];
+    }
+    const eg = eigSym(n, L);
+    return { n, map, nodes, w, lam: eg.lam, U: eg.U, lam2: n >= 2 ? eg.lam[1] : 0 };
+  }
+  // Selector: prefer ties that join two components, then the largest rank-one lambda_2,new; ties within 1 % resolved by list order.
+  function selectTie(G, closed, lam2) {
+    const l2n = [0, 0, 0],
+      ok = [false, false, false],
+      joins = [false, false, false],
+      tolz = 1e-7;
+    let nIter = 0;
+    const cands = [null, null, null];
+    for (let t = 0; t < 3; t++) {
+      const e = 4 + t;
+      if (closed[e]) continue;
+      const p = G.map[EA[e]],
+        q = G.map[EB[e]];
+      if (p < 0 || q < 0) continue;
+      const c = [];
+      let cnull = 0;
+      for (let k = 0; k < G.n; k++) {
+        const x = G.U[p][k] - G.U[q][k];
+        c.push(x * x);
+        if (G.lam[k] < tolz) cnull += c[k];
+      }
+      const r = secularLambda2(G.n, G.lam, c, WTIE);
+      nIter += r.iters;
+      l2n[t] = r.value;
+      joins[t] = cnull > 1e-6;
+      ok[t] = true;
+      cands[t] = { e, lam2new: r.value, dl: r.value - lam2, iters: r.iters, joins: joins[t] };
+    }
+    let anyJoin = false;
+    for (let t = 0; t < 3; t++) if (ok[t] && joins[t]) anyJoin = true;
+    let best = -1;
+    for (let t = 0; t < 3; t++) if (ok[t] && joins[t] === anyJoin && l2n[t] > best) best = l2n[t];
+    let pick = -1;
+    if (anyJoin || best - lam2 > 1e-6)
+      for (let t = 0; t < 3; t++)
+        if (ok[t] && joins[t] === anyJoin && l2n[t] >= 0.99 * best) {
+          pick = 4 + t;
+          break;
+        }
+    return { pick, nIter, cands };
+  }
+
+  // ---- plant (backward Euler, soft-start ties, freewheel diode)
+  function gedge(S, prm, e, t) {
+    if (!S.closed[e]) return 0;
+    let g = e < 4 ? 1 / prm.rline : WTIE;
+    if (e >= 4 && prm.rampMs > 0) {
+      const f = (t - S.tclose[e]) / (prm.rampMs * 1e-3);
+      g *= f < 0 ? 0 : f > 1 ? 1 : f;
+    }
+    return g;
+  }
+  function branchCurrents(S, prm) {
+    const I = new Array(7);
+    for (let e = 0; e < 7; e++) I[e] = gedge(S, prm, e, S.time) * (S.V[EA[e]] - S.V[EB[e]]);
+    return I;
+  }
+  function solve6(A) {
+    for (let c = 0; c < 6; c++) {
+      let p = c;
+      for (let r = c + 1; r < 6; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (p !== c) {
+        const t = A[c];
+        A[c] = A[p];
+        A[p] = t;
+      }
+      const dv = A[c][c];
+      for (let k = c; k < 7; k++) A[c][k] /= dv;
+      for (let r = 0; r < 6; r++)
+        if (r !== c) {
+          const f = A[r][c];
+          if (f !== 0) for (let k = c; k < 7; k++) A[r][k] -= f * A[c][k];
+        }
+    }
+    return A.map((r) => r[6]);
+  }
+  function beStep(S, prm, h) {
+    const te = S.time + h,
+      g = [];
+    for (let e = 0; e < 7; e++) g.push(gedge(S, prm, e, te));
+    const rp = VNOM / prm.isurge,
+      Lh = LPUMP / h,
+      beta = 1 / (Lh + rp),
+      a = Lh * beta;
+    for (let pass = 0; pass < 2; pass++) {
+      const diodeOn = pass === 1,
+        A = [];
+      for (let i = 0; i < 6; i++) A.push(new Array(7).fill(0));
+      for (let i = 0; i < 6; i++) {
+        A[i][i] += CBUS / h;
+        A[i][6] += (CBUS / h) * S.V[i];
+      }
+      for (let i = 0; i < 2; i++) {
+        A[i][i] += 1 / RSRC;
+        A[i][6] += VNOM / RSRC;
+      }
+      A[4][4] += 1 / RL5;
+      for (let e = 0; e < 7; e++)
+        if (g[e] > 0) {
+          const i = EA[e],
+            j = EB[e];
+          A[i][i] += g[e];
+          A[j][j] += g[e];
+          A[i][j] -= g[e];
+          A[j][i] -= g[e];
+        }
+      if (S.pumpOn) {
+        A[5][5] += beta;
+        A[5][6] -= a * S.Ip;
+      }
+      if (diodeOn) {
+        A[5][5] += GD;
+        A[5][6] -= GD * VF;
+      }
+      const x = solve6(A);
+      if (!prm.diode || diodeOn || x[5] >= -VF) {
+        for (let i = 0; i < 6; i++) S.V[i] = x[i];
+        if (S.pumpOn) S.Ip = beta * x[5] + a * S.Ip;
+        S.diodeOn = diodeOn;
+        break;
+      }
+    }
+    S.time = te;
+  }
+  function thermalBreaker(S, prm, log, tms) {
+    const I = branchCurrents(S, prm);
+    for (let e = 0; e < 4; e++) {
+      if (!S.closed[e]) continue;
+      if (Math.abs(I[e]) > IMAX) {
+        S.therm[e] += DT;
+        if (S.therm[e] >= TTHERM) {
+          S.closed[e] = false;
+          if (log) log.push({ t: tms, e });
+        }
+      } else S.therm[e] = 0;
+    }
+  }
+  function plantStep(S, prm, log, tms) {
+    for (let i = 0; i < prm.nsub; i++) beStep(S, prm, DT / prm.nsub);
+    thermalBreaker(S, prm, log, tms);
+  }
+  function cloneState(S) {
+    return {
+      V: S.V.slice(),
+      Ip: S.Ip,
+      time: S.time,
+      therm: S.therm.slice(),
+      tclose: S.tclose.slice(),
+      closed: S.closed.slice(),
+      pumpOn: S.pumpOn,
+      diodeOn: false,
+    };
+  }
+  function bruteScore(S, prm, tie) {
+    const Q = cloneState(S);
+    Q.closed[tie] = true;
+    Q.tclose[tie] = Q.time;
+    let acc = 0,
+      cnt = 0;
+    for (let s = 0; s < 400; s++) {
+      plantStep(Q, prm);
+      if (s >= 380) {
+        acc += Q.V[4] + Q.V[5];
+        cnt++;
+      }
+    }
+    return acc / cnt;
+  }
+
+  // Mode 5 oracle: 80 ms forward simulation, J = min(V5/(0.9 V5pre), V6/(0.8 V6pre)) on the mean of the last 5 ms (pre-fault V = max of last 50 ticks)
+  function oracleScore(S, prm, tie, v5pre, v6pre) {
+    const Q = cloneState(S);
+    Q.closed[tie] = true;
+    Q.tclose[tie] = Q.time;
+    let a5 = 0,
+      a6 = 0,
+      cnt = 0;
+    for (let s = 0; s < 800; s++) {
+      plantStep(Q, prm);
+      if (s >= 750) {
+        a5 += Q.V[4];
+        a6 += Q.V[5];
+        cnt++;
+      }
+    }
+    const m5 = v5pre > 0.5 ? a5 / cnt / (0.9 * v5pre) : 1e3,
+      m6 = v6pre > 0.5 ? a6 / cnt / (0.8 * v6pre) : 1e3;
+    return Math.min(m5, m6) + (1e-6 * (a5 + a6)) / cnt;
+  }
+  function Sim(opts) {
+    this.prm = Object.assign(
+      {
+        rline: 1.0,
+        isurge: 12.0 / 1.8,
+        crit: 0.5,
+        releaseGap: 0.15,
+        mode: 1,
+        noise: true,
+        rampMs: 1.0,
+        diode: true,
+        didt: 1.0,
+        nsub: 5,
+        scen: -1,
+        fault: 1,
+        tfault: 20.0,
+        seed: 12345,
+        budget: 99,
+        measureLatency: false,
+        latReps: 100,
+      },
+      opts || {},
+    );
+    this.reset();
+  }
+  Sim.prototype.reset = function () {
+    const prm = this.prm;
+    this.S = {
+      V: [0, 0, 0, 0, 0, 0],
+      Ip: 0,
+      time: 0,
+      therm: [0, 0, 0, 0],
+      tclose: [0, 0, 0, 0, 0, 0, 0],
+      closed: [true, true, true, true, false, false, false],
+      pumpOn: prm.scen === 1,
+      diodeOn: false,
+    };
+    this.rng = new Rng(prm.seed);
+    this.rng2 = new Rng((prm.seed ^ 0x9e3779b9) >>> 0);
+    this.C = {
+      latched: false,
+      acted: false,
+      havePrev: false,
+      detect: false,
+      hist: [],
+      prevIm: new Array(7).fill(0),
+      tFirst: -1,
+      nFalse: 0,
+      nClosed: 0,
+      vh5: [],
+      vh6: [],
+    };
+    this.lam2 = 0;
+    this.lat = 0;
+    this.fired = -1;
+    this.nIter = 0;
+    this.step = 0;
+    this.events = [];
+    this.tripLog = [];
+    this.tieLog = [];
+    this.cands = [null, null, null];
+    for (let i = 0; i < 2000; i++) for (let k = 0; k < prm.nsub; k++) beStep(this.S, prm, DT / prm.nsub);
+    this.S.therm = [0, 0, 0, 0];
+    this.S.time = 0;
+    this.fiedler = null;
+    this.nodesActive = [0, 1, 2, 3, 4, 5];
+    this.lastCore = null;
+    const G = buildGraph(prm, this.S.closed.slice(), branchCurrents(this.S, prm));
+    this.lam2 = G.lam2;
+    this.lastCore = G;
+    this.updateFiedler(G);
+  };
+  // accessors the UI reads
+  Object.defineProperties(Sim.prototype, {
+    V: {
+      get() {
+        return this.S.V;
+      },
+    },
+    Ip: {
+      get() {
+        return this.S.Ip;
+      },
+    },
+    closed: {
+      get() {
+        return this.S.closed;
+      },
+    },
+    pumpOn: {
+      get() {
+        return this.S.pumpOn;
+      },
+    },
+    alarm: {
+      get() {
+        return this.C.latched;
+      },
+    },
+    therm: {
+      get() {
+        return this.S.therm;
+      },
+    },
+    detected: {
+      get() {
+        return this.C.detect;
+      },
+    },
+  });
+  Sim.prototype.currents = function () {
+    return branchCurrents(this.S, this.prm);
+  };
+  Sim.prototype.tMs = function () {
+    return this.step * 0.1;
+  };
+  Sim.prototype.openLine = function (e) {
+    if (this.S.closed[e]) {
+      this.S.closed[e] = false;
+      this.tripLog.push({ t: this.tMs(), e, fault: true });
+    }
+  };
+  Sim.prototype.startPump = function () {
+    this.S.pumpOn = true;
+  };
+  Sim.prototype.setRline = function (r) {
+    this.prm.rline = r;
+  };
+  Sim.prototype.updateFiedler = function (G) {
+    const f = [null, null, null, null, null, null];
+    if (G.n >= 2) {
+      const sgn = G.U[0][1] < 0 ? -1 : 1;
+      for (let k = 0; k < G.n; k++) f[G.nodes[k]] = sgn * G.U[k][1];
+    }
+    this.fiedler = f;
+    this.nodesActive = G.nodes;
+  };
+  Sim.prototype.applyScenario = function () {
+    // batch scenarios (tests/sweeps); the UI uses events[] instead
+    const prm = this.prm,
+      t = this.step * 0.1,
+      tf = prm.tfault,
+      hit = (x) => Math.abs(t - x) < 1e-9;
+    if (prm.scen === 0 && hit(tf)) this.S.pumpOn = true;
+    if (prm.scen === 2) {
+      if (hit(tf)) this.S.pumpOn = true;
+      if (hit(tf + 5)) this.S.closed[prm.fault] = false;
+    }
+    if (prm.scen === 1 && hit(tf)) this.S.closed[prm.fault] = false;
+  };
+  Sim.prototype.controlTick = function () {
+    const prm = this.prm,
+      S = this.S,
+      C = this.C,
+      I = branchCurrents(S, prm),
+      Im = new Array(7);
+    for (let e = 0; e < 7; e++) Im[e] = I[e] + (prm.noise ? 0.008 * this.rng.gauss() : 0);
+    const closedNow = S.closed.slice();
+    const work = () => buildGraph(prm, closedNow, Im);
+    let G = work();
+    if (prm.measureLatency && this.step % 100 === 0) {
+      const reps = prm.latReps,
+        t0 = performance.now();
+      let sel = null;
+      for (let r = 0; r < reps; r++) {
+        G = work();
+        if (prm.mode === 1 && G.lam2 < prm.crit) sel = selectTie(G, closedNow, G.lam2);
+      }
+      this.lat = ((performance.now() - t0) * 1000) / reps;
+    }
+    this.lam2 = G.lam2;
+    this.lastCore = G;
+    this.updateFiedler(G);
+    this.fired = -1;
+    this.nIter = 0;
+    C.detect = false;
+    const tms = this.step * 0.1;
+    if (C.vh5.length === 50) {
+      C.vh5.shift();
+      C.vh6.shift();
+    }
+    C.vh5.push(S.V[4]);
+    C.vh6.push(S.V[5]);
+    if (C.havePrev) for (let e = 0; e < 4; e++) if (Math.abs(Im[e] - C.prevIm[e]) > prm.didt) C.detect = true;
+    let hmax = 0;
+    for (const h of C.hist) hmax = Math.max(hmax, h);
+    if (hmax > 1.0 && this.lam2 < 0.5 * hmax) C.detect = true;
+    if (C.hist.length === 50) C.hist.shift();
+    C.hist.push(this.lam2);
+    for (let e = 0; e < 7; e++) C.prevIm[e] = Im[e];
+    C.havePrev = true;
+    if (C.detect && !C.latched) {
+      C.latched = true;
+      C.acted = false;
+      this.detectLog = this.detectLog || [];
+      this.detectLog.push(tms);
+      if (tms < prm.tfault && prm.scen >= 0) C.nFalse++;
+      else if (C.tFirst < 0) C.tFirst = tms;
+    }
+    if (C.latched && this.lam2 > prm.crit + prm.releaseGap) C.latched = false;
+    if (prm.mode !== 0 && C.latched && this.lam2 < prm.crit) {
+      const closeTie = (e) => {
+        if (!S.closed[e] && C.nClosed < prm.budget) {
+          C.nClosed++;
+          S.closed[e] = true;
+          S.tclose[e] = S.time;
+          if (this.fired < 0) this.fired = e;
+          this.tieLog.push({ t: tms, e });
+        }
+      };
+      if (prm.mode === 1) {
+        if (C.nClosed >= prm.budget) return;
+        const r = selectTie(G, closedNow, this.lam2);
+        this.nIter = r.nIter;
+        this.cands = r.cands;
+        if (r.pick >= 0) closeTie(r.pick);
+      } else if (!C.acted) {
+        const open = [];
+        for (let t = 0; t < 3; t++) if (!S.closed[4 + t]) open.push(4 + t);
+        if (open.length > 0) {
+          if (prm.mode === 2) closeTie(open[Math.floor(this.rng2.u() * open.length) % open.length]);
+          else if (prm.mode === 3) open.forEach(closeTie);
+          else if (prm.mode === 5) {
+            const p5 = Math.max(0, ...C.vh5),
+              p6 = Math.max(0, ...C.vh6);
+            let bi = open[0],
+              bs = -1e18;
+            for (const e of open) {
+              const sc = oracleScore(S, prm, e, p5, p6);
+              if (sc > bs) {
+                bs = sc;
+                bi = e;
+              }
+            }
+            closeTie(bi);
+          } else if (prm.mode === 4) {
+            let bi = open[0],
+              bs = -1e9;
+            for (const e of open) {
+              const s = bruteScore(S, prm, e);
+              if (s > bs) {
+                bs = s;
+                bi = e;
+              }
+            }
+            closeTie(bi);
+          }
+        }
+        C.acted = true;
+      }
+    }
+  };
+  Sim.prototype.advance = function () {
+    for (const ev of this.events)
+      if (!ev.done && this.step === ev.step) {
+        ev.done = true;
+        if (ev.pump) this.startPump();
+        if (ev.fault !== undefined && ev.fault !== false) this.openLine(ev.fault === true ? 1 : ev.fault);
+      }
+    if (this.prm.scen >= 0) this.applyScenario();
+    plantStep(this.S, this.prm, this.tripLog, this.tMs());
+    this.step++;
+    if (this.step % 10 === 0) this.controlTick();
+  };
+
+  root.GridEngine = {
+    Sim,
+    Rng,
+    eigSym,
+    secularLambda2,
+    buildGraph,
+    selectTie,
+    EA,
+    EB,
+    ENAME,
+    IMAX,
+    VNOM,
+    WTIE,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.GridEngine;
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>
+// engine.js - physics and controller for the browser simulator.
+// Straight port of solver.cpp in double precision: backward-Euler plant, tie soft-start,
+// freewheel diode, fault detector, and the spectral / random / all-ties / brute-force controllers.
+// It is inlined into index.html and mirrors the C++ build in solver.cpp.
+(function (root) {
+  "use strict";
+  const VNOM = 12.0,
+    RSRC = 0.15,
+    CBUS = 1000e-6,
+    RL5 = 6.0,
+    LPUMP = 15e-3;
+  const IMAX = 4.5,
+    WTIE = 12.0,
+    DT = 1e-4,
+    TTHERM = 15e-3,
+    VF = 0.7,
+    GD = 50.0;
+  const EA = [0, 1, 2, 3, 0, 2, 2],
+    EB = [2, 3, 4, 5, 3, 3, 5];
+  const ENAME = ["e13", "e24", "e35", "e46", "T14", "T34", "T36"];
+
+  // ---- RNG: mulberry32 + Box-Muller (identical to solver.cpp)
+  function Rng(seed) {
+    this.s = seed >>> 0;
+    this.has = false;
+    this.spare = 0;
+  }
+  Rng.prototype.u = function () {
+    this.s = (this.s + 0x6d2b79f5) >>> 0;
+    let t = this.s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  Rng.prototype.gauss = function () {
+    if (this.has) {
+      this.has = false;
+      return this.spare;
+    }
+    let u1 = this.u();
+    const u2 = this.u();
+    if (u1 < 1e-12) u1 = 1e-12;
+    const m = Math.sqrt(-2.0 * Math.log(u1));
+    this.spare = m * Math.sin(6.283185307179586 * u2);
+    this.has = true;
+    return m * Math.cos(6.283185307179586 * u2);
+  };
+
+  // ---- cyclic Jacobi eigensolver, symmetric n x n (n <= 6). A is an array of rows (destroyed).
+  function eigSym(n, A) {
+    const U = [];
+    for (let i = 0; i < n; i++) {
+      U.push(new Array(n).fill(0));
+      U[i][i] = 1;
+    }
+    let frob2 = 0;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) frob2 += A[i][j] * A[i][j];
+    for (let sweep = 0; sweep < 30; sweep++) {
+      let off = 0;
+      for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) off += A[p][q] * A[p][q];
+      if (off <= 1e-30 * frob2) break; // relative Frobenius exit (the old absolute 1e-26 test is gone)
+      for (let p = 0; p < n - 1; p++)
+        for (let q = p + 1; q < n; q++) {
+          if (Math.abs(A[p][q]) < 1e-30) continue;
+          const theta = (A[q][q] - A[p][p]) / (2 * A[p][q]);
+          const t = (theta >= 0 ? 1 : -1) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+          const c = 1 / Math.sqrt(t * t + 1),
+            s = t * c;
+          for (let k = 0; k < n; k++) {
+            const akp = A[k][p],
+              akq = A[k][q];
+            A[k][p] = c * akp - s * akq;
+            A[k][q] = s * akp + c * akq;
+          }
+          for (let k = 0; k < n; k++) {
+            const apk = A[p][k],
+              aqk = A[q][k];
+            A[p][k] = c * apk - s * aqk;
+            A[q][k] = s * apk + c * aqk;
+          }
+          for (let k = 0; k < n; k++) {
+            const ukp = U[k][p],
+              ukq = U[k][q];
+            U[k][p] = c * ukp - s * ukq;
+            U[k][q] = s * ukp + c * ukq;
+          }
+        }
+    }
+    const idx = [];
+    for (let i = 0; i < n; i++) idx.push(i);
+    idx.sort((a, b) => A[a][a] - A[b][b]);
+    const lam = new Array(n),
+      Us = [];
+    for (let i = 0; i < n; i++) Us.push(new Array(n));
+    for (let k = 0; k < n; k++) {
+      lam[k] = A[idx[k]][idx[k]];
+      for (let i = 0; i < n; i++) Us[i][k] = U[i][idx[k]];
+    }
+    return { lam, U: Us };
+  }
+
+  // ---- rank-one secular solver: 2nd-smallest eigenvalue of L + dw a a^T (see solver.cpp for the derivation notes)
+  function secularLambda2(n, lam, c, dw, tol, maxit) {
+    tol = tol === undefined ? 1e-6 : tol;
+    maxit = maxit === undefined ? 12 : maxit;
+    let iters = 0;
+    const ctol = 1e-14,
+      d = [],
+      p = [],
+      pc = [];
+    let csum = 0;
+    const tolc = 1e-10 * (1 + lam[n - 1]);
+    for (let k = 0; k < n; k++) {
+      if (c[k] > ctol) {
+        csum += c[k];
+        const r = p.length;
+        if (r > 0 && lam[k] - p[r - 1] <= tolc) {
+          p[r - 1] = (p[r - 1] * pc[r - 1] + lam[k] * c[k]) / (pc[r - 1] + c[k]);
+          pc[r - 1] += c[k];
+          d.push(p[r - 1]);
+        } else {
+          p.push(lam[k]);
+          pc.push(c[k]);
+        }
+      } else d.push(lam[k]);
+    }
+    d.sort((a, b) => a - b);
+    const r = p.length,
+      nd = d.length;
+    if (r === 0 || dw === 0) return { value: n >= 2 ? (nd >= 2 ? d[1] : lam[1]) : 0, iters: 0 };
+    function root(j) {
+      let lo, hi, ia, ib;
+      if (dw > 0) {
+        ia = j;
+        ib = j + 1 < r ? j + 1 : -1;
+        lo = p[j];
+        hi = ib >= 0 ? p[ib] : p[r - 1] + dw * csum;
+      } else {
+        ia = j > 0 ? j - 1 : -1;
+        ib = j;
+        lo = ia >= 0 ? p[ia] : 0;
+        hi = p[j];
+      }
+      if (hi - lo <= tol) return 0.5 * (lo + hi);
+      let gp = 0;
+      const g = function (x) {
+        const A = ia >= 0 ? x - p[ia] : 1,
+          B = ib >= 0 ? p[ib] - x : 1;
+        let so = 0,
+          so2 = 0;
+        for (let k = 0; k < r; k++) {
+          if (k === ia || k === ib) continue;
+          const dd = p[k] - x;
+          so += pc[k] / dd;
+          so2 += pc[k] / (dd * dd);
+        }
+        const h = 1 + dw * so;
+        let val = A * B * h;
+        const dA = ia >= 0 ? 1 : 0,
+          dB = ib >= 0 ? -1 : 0;
+        let der = (dA * B + A * dB) * h + A * B * dw * so2;
+        if (ia >= 0) {
+          val += -dw * pc[ia] * B;
+          der += dw * pc[ia] * -dB;
+        }
+        if (ib >= 0) {
+          val += dw * pc[ib] * A;
+          der += dw * pc[ib] * dA;
+        }
+        gp = der;
+        return val;
+      };
+      let x = p[j] + dw * pc[j];
+      if (!(x > lo && x < hi)) x = 0.5 * (lo + hi);
+      for (let it = 0; it < maxit; it++) {
+        const gx = g(x);
+        iters++;
+        const ns = gp !== 0 ? gx / gp : 0;
+        if (gp !== 0 && Math.abs(ns) <= tol && x - ns > lo && x - ns < hi) {
+          x -= ns;
+          break;
+        }
+        if (dw > 0 === gx > 0) hi = x;
+        else lo = x;
+        let xn = gp !== 0 ? x - ns : 0.5 * (lo + hi);
+        if (!(xn > lo && xn < hi)) xn = 0.5 * (lo + hi);
+        x = xn;
+        if (hi - lo <= tol) break;
+      }
+      return x;
+    }
+    const r1 = root(0);
+    const best = d.slice(0, 2);
+    best.push(r1);
+    best.sort((a, b) => a - b);
+    let cand = best.length >= 2 ? best[1] : 0;
+    const need2 = nd === 0 || r1 <= d[0];
+    if (need2 && r >= 2) {
+      const r2 = root(1);
+      const all = d.slice(0, 2);
+      all.push(r1);
+      all.push(r2);
+      all.sort((a, b) => a - b);
+      cand = all[1];
+    }
+    return { value: cand, iters };
+  }
+
+  // ---- Laplacian graph: nodes with a closed edge, plus nodes a standby tie can reach
+  function buildGraph(prm, closed, Im) {
+    const act = [false, false, false, false, false, false];
+    for (let e = 0; e < 7; e++)
+      if (closed[e]) {
+        act[EA[e]] = true;
+        act[EB[e]] = true;
+      }
+    for (let e = 4; e < 7; e++)
+      if (!closed[e]) {
+        act[EA[e]] = true;
+        act[EB[e]] = true;
+      }
+    const map = [],
+      nodes = [];
+    let n = 0;
+    for (let i = 0; i < 6; i++) {
+      if (act[i]) {
+        map.push(n++);
+        nodes.push(i);
+      } else map.push(-1);
+    }
+    const L = [];
+    for (let i = 0; i < n; i++) L.push(new Array(n).fill(0));
+    const w = new Array(7).fill(0);
+    for (let e = 0; e < 7; e++) {
+      if (!closed[e]) continue;
+      if (e < 4) {
+        const x = Im[e] / IMAX,
+          h = 1 - x * x;
+        w[e] = (VNOM / prm.rline) * (h > 0 ? h : 0);
+      } else w[e] = WTIE;
+      const i = map[EA[e]],
+        j = map[EB[e]];
+      L[i][i] += w[e];
+      L[j][j] += w[e];
+      L[i][j] -= w[e];
+      L[j][i] -= w[e];
+    }
+    const eg = eigSym(n, L);
+    return { n, map, nodes, w, lam: eg.lam, U: eg.U, lam2: n >= 2 ? eg.lam[1] : 0 };
+  }
+  // Selector: prefer ties that join two components, then the largest rank-one lambda_2,new; ties within 1 % resolved by list order.
+  function selectTie(G, closed, lam2) {
+    const l2n = [0, 0, 0],
+      ok = [false, false, false],
+      joins = [false, false, false],
+      tolz = 1e-7;
+    let nIter = 0;
+    const cands = [null, null, null];
+    for (let t = 0; t < 3; t++) {
+      const e = 4 + t;
+      if (closed[e]) continue;
+      const p = G.map[EA[e]],
+        q = G.map[EB[e]];
+      if (p < 0 || q < 0) continue;
+      const c = [];
+      let cnull = 0;
+      for (let k = 0; k < G.n; k++) {
+        const x = G.U[p][k] - G.U[q][k];
+        c.push(x * x);
+        if (G.lam[k] < tolz) cnull += c[k];
+      }
+      const r = secularLambda2(G.n, G.lam, c, WTIE);
+      nIter += r.iters;
+      l2n[t] = r.value;
+      joins[t] = cnull > 1e-6;
+      ok[t] = true;
+      cands[t] = { e, lam2new: r.value, dl: r.value - lam2, iters: r.iters, joins: joins[t] };
+    }
+    let anyJoin = false;
+    for (let t = 0; t < 3; t++) if (ok[t] && joins[t]) anyJoin = true;
+    let best = -1;
+    for (let t = 0; t < 3; t++) if (ok[t] && joins[t] === anyJoin && l2n[t] > best) best = l2n[t];
+    let pick = -1;
+    if (anyJoin || best - lam2 > 1e-6)
+      for (let t = 0; t < 3; t++)
+        if (ok[t] && joins[t] === anyJoin && l2n[t] >= 0.99 * best) {
+          pick = 4 + t;
+          break;
+        }
+    return { pick, nIter, cands };
+  }
+
+  // ---- plant (backward Euler, soft-start ties, freewheel diode)
+  function gedge(S, prm, e, t) {
+    if (!S.closed[e]) return 0;
+    let g = e < 4 ? 1 / prm.rline : WTIE;
+    if (e >= 4 && prm.rampMs > 0) {
+      const f = (t - S.tclose[e]) / (prm.rampMs * 1e-3);
+      g *= f < 0 ? 0 : f > 1 ? 1 : f;
+    }
+    return g;
+  }
+  function branchCurrents(S, prm) {
+    const I = new Array(7);
+    for (let e = 0; e < 7; e++) I[e] = gedge(S, prm, e, S.time) * (S.V[EA[e]] - S.V[EB[e]]);
+    return I;
+  }
+  function solve6(A) {
+    for (let c = 0; c < 6; c++) {
+      let p = c;
+      for (let r = c + 1; r < 6; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      if (p !== c) {
+        const t = A[c];
+        A[c] = A[p];
+        A[p] = t;
+      }
+      const dv = A[c][c];
+      for (let k = c; k < 7; k++) A[c][k] /= dv;
+      for (let r = 0; r < 6; r++)
+        if (r !== c) {
+          const f = A[r][c];
+          if (f !== 0) for (let k = c; k < 7; k++) A[r][k] -= f * A[c][k];
+        }
+    }
+    return A.map((r) => r[6]);
+  }
+  function beStep(S, prm, h) {
+    const te = S.time + h,
+      g = [];
+    for (let e = 0; e < 7; e++) g.push(gedge(S, prm, e, te));
+    const rp = VNOM / prm.isurge,
+      Lh = LPUMP / h,
+      beta = 1 / (Lh + rp),
+      a = Lh * beta;
+    for (let pass = 0; pass < 2; pass++) {
+      const diodeOn = pass === 1,
+        A = [];
+      for (let i = 0; i < 6; i++) A.push(new Array(7).fill(0));
+      for (let i = 0; i < 6; i++) {
+        A[i][i] += CBUS / h;
+        A[i][6] += (CBUS / h) * S.V[i];
+      }
+      for (let i = 0; i < 2; i++) {
+        A[i][i] += 1 / RSRC;
+        A[i][6] += VNOM / RSRC;
+      }
+      A[4][4] += 1 / RL5;
+      for (let e = 0; e < 7; e++)
+        if (g[e] > 0) {
+          const i = EA[e],
+            j = EB[e];
+          A[i][i] += g[e];
+          A[j][j] += g[e];
+          A[i][j] -= g[e];
+          A[j][i] -= g[e];
+        }
+      if (S.pumpOn) {
+        A[5][5] += beta;
+        A[5][6] -= a * S.Ip;
+      }
+      if (diodeOn) {
+        A[5][5] += GD;
+        A[5][6] -= GD * VF;
+      }
+      const x = solve6(A);
+      if (!prm.diode || diodeOn || x[5] >= -VF) {
+        for (let i = 0; i < 6; i++) S.V[i] = x[i];
+        if (S.pumpOn) S.Ip = beta * x[5] + a * S.Ip;
+        S.diodeOn = diodeOn;
+        break;
+      }
+    }
+    S.time = te;
+  }
+  function thermalBreaker(S, prm, log, tms) {
+    const I = branchCurrents(S, prm);
+    for (let e = 0; e < 4; e++) {
+      if (!S.closed[e]) continue;
+      if (Math.abs(I[e]) > IMAX) {
+        S.therm[e] += DT;
+        if (S.therm[e] >= TTHERM) {
+          S.closed[e] = false;
+          if (log) log.push({ t: tms, e });
+        }
+      } else S.therm[e] = 0;
+    }
+  }
+  function plantStep(S, prm, log, tms) {
+    for (let i = 0; i < prm.nsub; i++) beStep(S, prm, DT / prm.nsub);
+    thermalBreaker(S, prm, log, tms);
+  }
+  function cloneState(S) {
+    return {
+      V: S.V.slice(),
+      Ip: S.Ip,
+      time: S.time,
+      therm: S.therm.slice(),
+      tclose: S.tclose.slice(),
+      closed: S.closed.slice(),
+      pumpOn: S.pumpOn,
+      diodeOn: false,
+    };
+  }
+  function bruteScore(S, prm, tie) {
+    const Q = cloneState(S);
+    Q.closed[tie] = true;
+    Q.tclose[tie] = Q.time;
+    let acc = 0,
+      cnt = 0;
+    for (let s = 0; s < 400; s++) {
+      plantStep(Q, prm);
+      if (s >= 380) {
+        acc += Q.V[4] + Q.V[5];
+        cnt++;
+      }
+    }
+    return acc / cnt;
+  }
+
+  // Mode 5 oracle: 80 ms forward simulation, J = min(V5/(0.9 V5pre), V6/(0.8 V6pre)) on the mean of the last 5 ms (pre-fault V = max of last 50 ticks)
+  function oracleScore(S, prm, tie, v5pre, v6pre) {
+    const Q = cloneState(S);
+    Q.closed[tie] = true;
+    Q.tclose[tie] = Q.time;
+    let a5 = 0,
+      a6 = 0,
+      cnt = 0;
+    for (let s = 0; s < 800; s++) {
+      plantStep(Q, prm);
+      if (s >= 750) {
+        a5 += Q.V[4];
+        a6 += Q.V[5];
+        cnt++;
+      }
+    }
+    const m5 = v5pre > 0.5 ? a5 / cnt / (0.9 * v5pre) : 1e3,
+      m6 = v6pre > 0.5 ? a6 / cnt / (0.8 * v6pre) : 1e3;
+    return Math.min(m5, m6) + (1e-6 * (a5 + a6)) / cnt;
+  }
+  function Sim(opts) {
+    this.prm = Object.assign(
+      {
+        rline: 1.0,
+        isurge: 12.0 / 1.8,
+        crit: 0.5,
+        releaseGap: 0.15,
+        mode: 1,
+        noise: true,
+        rampMs: 1.0,
+        diode: true,
+        didt: 1.0,
+        nsub: 5,
+        scen: -1,
+        fault: 1,
+        tfault: 20.0,
+        seed: 12345,
+        budget: 99,
+        measureLatency: false,
+        latReps: 100,
+      },
+      opts || {},
+    );
+    this.reset();
+  }
+  Sim.prototype.reset = function () {
+    const prm = this.prm;
+    this.S = {
+      V: [0, 0, 0, 0, 0, 0],
+      Ip: 0,
+      time: 0,
+      therm: [0, 0, 0, 0],
+      tclose: [0, 0, 0, 0, 0, 0, 0],
+      closed: [true, true, true, true, false, false, false],
+      pumpOn: prm.scen === 1,
+      diodeOn: false,
+    };
+    this.rng = new Rng(prm.seed);
+    this.rng2 = new Rng((prm.seed ^ 0x9e3779b9) >>> 0);
+    this.C = {
+      latched: false,
+      acted: false,
+      havePrev: false,
+      detect: false,
+      hist: [],
+      prevIm: new Array(7).fill(0),
+      tFirst: -1,
+      nFalse: 0,
+      nClosed: 0,
+      vh5: [],
+      vh6: [],
+    };
+    this.lam2 = 0;
+    this.lat = 0;
+    this.fired = -1;
+    this.nIter = 0;
+    this.step = 0;
+    this.events = [];
+    this.tripLog = [];
+    this.tieLog = [];
+    this.cands = [null, null, null];
+    for (let i = 0; i < 2000; i++) for (let k = 0; k < prm.nsub; k++) beStep(this.S, prm, DT / prm.nsub);
+    this.S.therm = [0, 0, 0, 0];
+    this.S.time = 0;
+    this.fiedler = null;
+    this.nodesActive = [0, 1, 2, 3, 4, 5];
+    this.lastCore = null;
+    const G = buildGraph(prm, this.S.closed.slice(), branchCurrents(this.S, prm));
+    this.lam2 = G.lam2;
+    this.lastCore = G;
+    this.updateFiedler(G);
+  };
+  // accessors the UI reads
+  Object.defineProperties(Sim.prototype, {
+    V: {
+      get() {
+        return this.S.V;
+      },
+    },
+    Ip: {
+      get() {
+        return this.S.Ip;
+      },
+    },
+    closed: {
+      get() {
+        return this.S.closed;
+      },
+    },
+    pumpOn: {
+      get() {
+        return this.S.pumpOn;
+      },
+    },
+    alarm: {
+      get() {
+        return this.C.latched;
+      },
+    },
+    therm: {
+      get() {
+        return this.S.therm;
+      },
+    },
+    detected: {
+      get() {
+        return this.C.detect;
+      },
+    },
+  });
+  Sim.prototype.currents = function () {
+    return branchCurrents(this.S, this.prm);
+  };
+  Sim.prototype.tMs = function () {
+    return this.step * 0.1;
+  };
+  Sim.prototype.openLine = function (e) {
+    if (this.S.closed[e]) {
+      this.S.closed[e] = false;
+      this.tripLog.push({ t: this.tMs(), e, fault: true });
+    }
+  };
+  Sim.prototype.startPump = function () {
+    this.S.pumpOn = true;
+  };
+  Sim.prototype.setRline = function (r) {
+    this.prm.rline = r;
+  };
+  Sim.prototype.updateFiedler = function (G) {
+    const f = [null, null, null, null, null, null];
+    if (G.n >= 2) {
+      const sgn = G.U[0][1] < 0 ? -1 : 1;
+      for (let k = 0; k < G.n; k++) f[G.nodes[k]] = sgn * G.U[k][1];
+    }
+    this.fiedler = f;
+    this.nodesActive = G.nodes;
+  };
+  Sim.prototype.applyScenario = function () {
+    // batch scenarios (tests/sweeps); the UI uses events[] instead
+    const prm = this.prm,
+      t = this.step * 0.1,
+      tf = prm.tfault,
+      hit = (x) => Math.abs(t - x) < 1e-9;
+    if (prm.scen === 0 && hit(tf)) this.S.pumpOn = true;
+    if (prm.scen === 2) {
+      if (hit(tf)) this.S.pumpOn = true;
+      if (hit(tf + 5)) this.S.closed[prm.fault] = false;
+    }
+    if (prm.scen === 1 && hit(tf)) this.S.closed[prm.fault] = false;
+  };
+  Sim.prototype.controlTick = function () {
+    const prm = this.prm,
+      S = this.S,
+      C = this.C,
+      I = branchCurrents(S, prm),
+      Im = new Array(7);
+    for (let e = 0; e < 7; e++) Im[e] = I[e] + (prm.noise ? 0.008 * this.rng.gauss() : 0);
+    const closedNow = S.closed.slice();
+    const work = () => buildGraph(prm, closedNow, Im);
+    let G = work();
+    if (prm.measureLatency && this.step % 100 === 0) {
+      const reps = prm.latReps,
+        t0 = performance.now();
+      let sel = null;
+      for (let r = 0; r < reps; r++) {
+        G = work();
+        if (prm.mode === 1 && G.lam2 < prm.crit) sel = selectTie(G, closedNow, G.lam2);
+      }
+      this.lat = ((performance.now() - t0) * 1000) / reps;
+    }
+    this.lam2 = G.lam2;
+    this.lastCore = G;
+    this.updateFiedler(G);
+    this.fired = -1;
+    this.nIter = 0;
+    C.detect = false;
+    const tms = this.step * 0.1;
+    if (C.vh5.length === 50) {
+      C.vh5.shift();
+      C.vh6.shift();
+    }
+    C.vh5.push(S.V[4]);
+    C.vh6.push(S.V[5]);
+    if (C.havePrev) for (let e = 0; e < 4; e++) if (Math.abs(Im[e] - C.prevIm[e]) > prm.didt) C.detect = true;
+    let hmax = 0;
+    for (const h of C.hist) hmax = Math.max(hmax, h);
+    if (hmax > 1.0 && this.lam2 < 0.5 * hmax) C.detect = true;
+    if (C.hist.length === 50) C.hist.shift();
+    C.hist.push(this.lam2);
+    for (let e = 0; e < 7; e++) C.prevIm[e] = Im[e];
+    C.havePrev = true;
+    if (C.detect && !C.latched) {
+      C.latched = true;
+      C.acted = false;
+      this.detectLog = this.detectLog || [];
+      this.detectLog.push(tms);
+      if (tms < prm.tfault && prm.scen >= 0) C.nFalse++;
+      else if (C.tFirst < 0) C.tFirst = tms;
+    }
+    if (C.latched && this.lam2 > prm.crit + prm.releaseGap) C.latched = false;
+    if (prm.mode !== 0 && C.latched && this.lam2 < prm.crit) {
+      const closeTie = (e) => {
+        if (!S.closed[e] && C.nClosed < prm.budget) {
+          C.nClosed++;
+          S.closed[e] = true;
+          S.tclose[e] = S.time;
+          if (this.fired < 0) this.fired = e;
+          this.tieLog.push({ t: tms, e });
+        }
+      };
+      if (prm.mode === 1) {
+        if (C.nClosed >= prm.budget) return;
+        const r = selectTie(G, closedNow, this.lam2);
+        this.nIter = r.nIter;
+        this.cands = r.cands;
+        if (r.pick >= 0) closeTie(r.pick);
+      } else if (!C.acted) {
+        const open = [];
+        for (let t = 0; t < 3; t++) if (!S.closed[4 + t]) open.push(4 + t);
+        if (open.length > 0) {
+          if (prm.mode === 2) closeTie(open[Math.floor(this.rng2.u() * open.length) % open.length]);
+          else if (prm.mode === 3) open.forEach(closeTie);
+          else if (prm.mode === 5) {
+            const p5 = Math.max(0, ...C.vh5),
+              p6 = Math.max(0, ...C.vh6);
+            let bi = open[0],
+              bs = -1e18;
+            for (const e of open) {
+              const sc = oracleScore(S, prm, e, p5, p6);
+              if (sc > bs) {
+                bs = sc;
+                bi = e;
+              }
+            }
+            closeTie(bi);
+          } else if (prm.mode === 4) {
+            let bi = open[0],
+              bs = -1e9;
+            for (const e of open) {
+              const s = bruteScore(S, prm, e);
+              if (s > bs) {
+                bs = s;
+                bi = e;
+              }
+            }
+            closeTie(bi);
+          }
+        }
+        C.acted = true;
+      }
+    }
+  };
+  Sim.prototype.advance = function () {
+    for (const ev of this.events)
+      if (!ev.done && this.step === ev.step) {
+        ev.done = true;
+        if (ev.pump) this.startPump();
+        if (ev.fault !== undefined && ev.fault !== false) this.openLine(ev.fault === true ? 1 : ev.fault);
+      }
+    if (this.prm.scen >= 0) this.applyScenario();
+    plantStep(this.S, this.prm, this.tripLog, this.tMs());
+    this.step++;
+    if (this.step % 10 === 0) this.controlTick();
+  };
+
+  root.GridEngine = {
+    Sim,
+    Rng,
+    eigSym,
+    secularLambda2,
+    buildGraph,
+    selectTie,
+    EA,
+    EB,
+    ENAME,
+    IMAX,
+    VNOM,
+    WTIE,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = root.GridEngine;
+})(typeof window !== "undefined" ? window : globalThis);
+
+</script>
+<script>
+(function(){
+'use strict';
+const G = window.GridEngine, VN = 12, IMAX = 4.5, INK = '#111111', BLUE = '#1D4ED8', RED = '#DC2626', GREEN = '#059669', PURPLE = '#7C3AED', YEL = '#FACC15';
+const $ = id => document.getElementById(id);
+const sim = new G.Sim({rline:1.0, mode:1, noise:true, measureLatency:true, latReps:100});
+let sever = null, speed = 0.2, paused = false, tripSeen = 0, tieSeen = 0;
+const WIN_MS = 150, SAMP = 2, NBUF = WIN_MS*10/SAMP;
+let buf = null, marks = [];
+function resetBuf(){ buf = {t:new Float64Array(NBUF), v5:new Float64Array(NBUF), v6:new Float64Array(NBUF), l:new Float64Array(NBUF), ip:new Float64Array(NBUF), lat:new Float64Array(NBUF), n:0, head:0}; marks = []; }
+const logEl = $('log');
+function log(msg, col, t){ const d = document.createElement('div'); d.textContent = 't=' + (t == null ? sim.tMs() : t).toFixed(1) + ' ms  ' + msg; if (col) d.style.color = col; logEl.prepend(d); while (logEl.childNodes.length > 40) logEl.removeChild(logEl.lastChild); }
+function mark(label, col){ marks.push({t:sim.tMs(), label, col}); if (marks.length > 30) marks.shift(); log(label, col); }
+function fullReset(){ sever = null; sim.reset(); resetBuf(); tripSeen = 0; tieSeen = 0; logEl.innerHTML = ''; $('msg').textContent = ''; }
+
+// ---------------------------------------------------------------- tabs
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.tab));
+  if (b.dataset.tab === 'sim') fitAll();
+});
+// ---------------------------------------------------------------- code viewer
+const SRC = {fCpp:['src-cpp','solver.cpp'], fPy:['src-py','verify_spectral_solver.py'], fJs:['src-js','engine.js']};
+function showCode(id){ for (const k in SRC) $(k).classList.toggle('on', k === id); const t = $(SRC[id][0]).textContent; $('codeView').textContent = t; $('fInfo').textContent = SRC[id][1] + ' · ' + t.split('\n').length + ' lines · ' + (t.length/1024).toFixed(1) + ' KB'; }
+for (const k in SRC) $(k).onclick = () => showCode(k);
+showCode('fCpp');
+
+// ---------------------------------------------------------------- controls
+const MODE_BTN = ['m0','m1','m2','m3','m4','m5'], MODE_NAME = ['Legacy thermal breaker','Spectral tie-line selection','Random tie','Close all ties','Brute-force (40 ms V5+V6)','Oracle (recovery metric, 80 ms)'];
+function setMode(m){ sim.prm.mode = m; MODE_BTN.forEach((id, i) => $(id).classList.toggle('on', i === m)); log('controller: ' + MODE_NAME[m]); }
+MODE_BTN.forEach((id, i) => $(id).onclick = () => setMode(i));
+$('bPump').onclick = () => { if (!sim.pumpOn) { sim.startPump(); mark('pump started (locked rotor)', INK); } };
+$('bSever').onclick = () => { const e = +$('selFault').value; if (sim.closed[e]) { sim.openLine(e); sever = {t: sim.tMs()}; mark('line ' + G.ENAME[e] + ' severed', RED); } };
+$('bBoth').onclick = () => { const e = +$('selFault').value; if (!sim.pumpOn) { sim.startPump(); mark('pump started (locked rotor)', INK); } if (sim.closed[e]) { sim.events.push({step: sim.step + 200, fault: e}); sever = {t: sim.tMs() + 20}; log('line ' + G.ENAME[e] + ' will sever in 20 ms (pump already drawing current)', RED); } };
+$('bReset').onclick = fullReset;
+$('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Resume' : 'Pause'; };
+$('sCrit').oninput = e => { const v = +e.target.value; sim.prm.crit = v; $('vCrit').textContent = v.toFixed(2); $('vRel').textContent = (v + sim.prm.releaseGap).toFixed(2); };
+$('sSurge').oninput = e => { const v = +e.target.value; sim.prm.isurge = v; $('vSurge').textContent = v.toFixed(2) + ' A'; $('vRp').textContent = (VN / v).toFixed(2) + ' Ω'; };
+$('sRamp').oninput = e => { const v = +e.target.value; sim.prm.rampMs = v; $('vRamp').textContent = v.toFixed(2) + ' ms'; };
+$('sDidt').oninput = e => { const v = +e.target.value; sim.prm.didt = v; $('vDidt').textContent = v.toFixed(1) + ' A/ms'; };
+$('sSpeed').oninput = e => { speed = +e.target.value; $('vSpeed').textContent = speed.toFixed(2) + 'x'; };
+$('selR').onchange = e => { sim.setRline(+e.target.value); fullReset(); };
+$('selBudget').onchange = e => { sim.prm.budget = +e.target.value; log('tie budget: ' + (+e.target.value === 99 ? 'unlimited' : e.target.value)); };
+$('chkDiode').onchange = e => { sim.prm.diode = e.target.checked; log('freewheel diode ' + (e.target.checked ? 'on' : 'off')); };
+
+// ---------------------------------------------------------------- canvases
+function fit(c, aspect){ const dpr = Math.min(window.devicePixelRatio || 1, 2), w = c.clientWidth || 600; c.width = Math.round(w*dpr); c.height = Math.round(w*aspect*dpr); c.style.height = (w*aspect) + 'px'; const x = c.getContext('2d'); x.setTransform(c.width/600, 0, 0, c.width/600, 0, 0); return x; }
+let cT, cV, cL, cLat;
+function fitAll(){ cT = fit($('cTopo'), 430/600); cV = fit($('cV'), 0.27); cL = fit($('cL'), 0.27); cLat = fit($('cT'), 0.27); }
+window.addEventListener('resize', fitAll); fitAll(); resetBuf();
+
+const NP = [[90,110],[90,320],[300,110],[300,320],[510,110],[510,320]];
+const EDGE_ENDS = [[0,2],[1,3],[2,4],[3,5],[0,3],[2,3],[2,5]];
+const phase = new Array(7).fill(0);
+const MONO = '11px "IBM Plex Mono",ui-monospace,Menlo,monospace';
+function lab(x, tx, ty, text, col){ const w = x.measureText(text).width + 8; x.fillStyle = '#fff'; x.fillRect(tx - w/2, ty - 10, w, 14); x.fillStyle = col; x.fillText(text, tx, ty); }
+function fied(v, m){ if (v == null) return '#e9e7e1'; const t = m > 1e-9 ? Math.max(-1, Math.min(1, v/m)) : 0; return t < 0 ? 'rgba(29,78,216,' + (0.15 + 0.7*-t) + ')' : 'rgba(250,204,21,' + (0.3 + 0.7*t) + ')'; }
+function drawTopo(dt){
+  const x = cT, I = sim.currents();
+  x.clearRect(0, 0, 600, 430); x.font = MONO; x.textAlign = 'center';
+  for (let e = 6; e >= 0; e--) {
+    const a = NP[EDGE_ENDS[e][0]], b = NP[EDGE_ENDS[e][1]], closed = sim.closed[e], tie = e >= 4;
+    x.save();
+    if (!closed) {
+      x.lineWidth = tie ? 2 : 3; x.strokeStyle = tie ? '#9a9a9a' : RED; x.setLineDash(tie ? [6,6] : [4,5]);
+      x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
+      if (!tie) { const mx = (a[0]+b[0])/2, my = (a[1]+b[1])/2; x.setLineDash([]); x.strokeStyle = RED; x.lineWidth = 3; x.beginPath(); x.moveTo(mx-9, my-9); x.lineTo(mx+9, my+9); x.moveTo(mx+9, my-9); x.lineTo(mx-9, my+9); x.stroke(); }
+    } else {
+      const f = Math.abs(I[e]) / IMAX;
+      x.strokeStyle = tie ? GREEN : (f > 0.8 ? RED : INK); x.lineWidth = tie ? 5 : 3 + 4*Math.min(1, f);
+      x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
+      const dir = I[e] >= 0 ? 1 : -1; phase[e] = (phase[e] + dir*Math.min(1.6, Math.abs(I[e])/IMAX*1.2 + 0.02)*dt*0.9) % 1; if (phase[e] < 0) phase[e] += 1;
+      x.fillStyle = '#fff'; x.strokeStyle = INK; x.lineWidth = 1;
+      for (let k = 0; k < 5; k++) { const p = (phase[e] + k/5) % 1; x.beginPath(); x.arc(a[0]+(b[0]-a[0])*p, a[1]+(b[1]-a[1])*p, 2.6, 0, 6.2832); x.fill(); x.stroke(); }
+    }
+    x.restore();
+    const mx = (a[0]+b[0])/2, my = (a[1]+b[1])/2, sh = (e === 3 || e === 1 ? 26 : 0);
+    const off = (e === 5) ? [28, 0] : (e === 4) ? [-30, -34] : (e === 6) ? [34, 34] : [0, -12];
+    lab(x, mx + off[0], my + off[1] + sh, G.ENAME[e] + (closed ? '  ' + Math.abs(I[e]).toFixed(2) + ' A' : '  open'), closed ? (tie ? GREEN : INK) : (tie ? '#777' : RED));
+    if (closed && !tie && sim.therm[e] > 0) lab(x, mx, my + 15 + sh, 'thermal ' + (sim.therm[e]*1000).toFixed(1) + '/15 ms', RED);
+  }
+  const fv = sim.fiedler || [], mxF = Math.max(1e-9, ...fv.map(v => v == null ? 0 : Math.abs(v)));
+  const names = ['N1','N2','N3','N4','N5','N6'], tags = ['Gen A','Gen B','Hub 1','Hub 2','Clinic','Pumps'];
+  for (let i = 0; i < 6; i++) {
+    const [px, py] = NP[i], act = sim.nodesActive.indexOf(i) >= 0;
+    x.beginPath(); x.arc(px, py, 22, 0, 6.2832); x.fillStyle = fied(fv[i], mxF); x.fill();
+    x.lineWidth = 2.5; x.strokeStyle = i === 4 ? BLUE : (i === 5 ? RED : INK); x.setLineDash(act ? [] : [4,3]); x.stroke(); x.setLineDash([]);
+    x.fillStyle = INK; x.font = 'bold 12px "IBM Plex Mono",monospace'; x.fillText(names[i], px, py + 4);
+    x.font = MONO; x.fillStyle = i === 4 ? BLUE : (i === 5 ? RED : INK); x.fillText(sim.V[i].toFixed(2) + ' V', px, py + 38); x.fillStyle = '#555'; x.fillText(tags[i], px, py - 29);
+  }
+  x.fillStyle = '#555'; x.fillText('12 V', 28, 106); x.fillText('12 V', 28, 316);
+  x.strokeStyle = INK; x.lineWidth = 2; for (const y of [110, 320]) { x.beginPath(); x.moveTo(40, y); x.lineTo(68, y); x.stroke(); }
+  x.fillStyle = '#555'; x.fillText('6.0 Ω load', 556, 160); x.fillText(sim.pumpOn ? 'pump ' + sim.Ip.toFixed(2) + ' A' : 'pump off', 556, 372);
+  x.textAlign = 'left'; x.fillStyle = INK; x.fillRect(20, 396, 26, 4); x.fillStyle = RED; x.fillRect(52, 396, 26, 4); x.fillStyle = '#555'; x.fillText('line current / 4.5 A  (red above 0.8)', 86, 400);
+  x.fillStyle = GREEN; x.fillRect(20, 414, 26, 4); x.fillStyle = '#555'; x.fillText('closed standby tie', 52, 418);
+  x.fillStyle = 'rgba(250,204,21,.8)'; x.fillRect(250, 408, 14, 10); x.fillStyle = 'rgba(29,78,216,.6)'; x.fillRect(268, 408, 14, 10); x.fillStyle = '#555'; x.fillText('Fiedler vector u₂: two sides of the bottleneck', 288, 417); x.textAlign = 'center';
+}
+function drawScope(x, series, o){
+  const W = 600, H = 162, L = 38, R = 8, T = 8, B = 20, pw = W-L-R, ph = H-T-B;
+  x.clearRect(0, 0, W, H); x.font = '10px "IBM Plex Mono",monospace';
+  const yy = v => T + ph - (v - o.ymin)/(o.ymax - o.ymin)*ph;
+  x.strokeStyle = '#d9d7d0'; x.lineWidth = 1; x.fillStyle = '#555'; x.textAlign = 'right';
+  const ticks = o.ticks || 4;
+  for (let i = 0; i <= ticks; i++) { const v = o.ymin + (o.ymax-o.ymin)*i/ticks, y = yy(v); x.beginPath(); x.moveTo(L, y); x.lineTo(W-R, y); x.stroke(); x.fillText(v.toFixed(o.dec == null ? 0 : o.dec), L-4, y+3); }
+  x.textAlign = 'center';
+  const tNow = sim.tMs(), t0 = tNow - WIN_MS;
+  for (let ms = Math.ceil(t0/25)*25; ms <= tNow; ms += 25) { const px = L + (ms - t0)/WIN_MS*pw; x.beginPath(); x.moveTo(px, T); x.lineTo(px, T+ph); x.stroke(); x.fillText(ms + ' ms', px, H-6); }
+  for (const l of (o.lines || [])) { x.save(); x.strokeStyle = l.col; x.setLineDash([5,4]); x.lineWidth = 1.5; x.beginPath(); x.moveTo(L, yy(l.v)); x.lineTo(W-R, yy(l.v)); x.stroke(); x.fillStyle = l.col; x.textAlign = 'left'; x.fillText(l.label, L+4, yy(l.v)-4); x.restore(); }
+  if (o.marks) for (const m of marks) { if (m.t < t0) continue; const px = L + (m.t - t0)/WIN_MS*pw; x.save(); x.strokeStyle = m.col; x.globalAlpha = .7; x.setLineDash([2,3]); x.beginPath(); x.moveTo(px, T); x.lineTo(px, T+ph); x.stroke(); x.restore(); }
+  x.save(); x.beginPath(); x.rect(L, T, pw, ph); x.clip();
+  for (const s of series) {
+    x.strokeStyle = s.col; x.lineWidth = 2; x.beginPath(); let first = true;
+    for (let k = 0; k < buf.n; k++) { const idx = (buf.head - buf.n + k + NBUF) % NBUF, px = L + (buf.t[idx] - t0)/WIN_MS*pw, py = yy(s.a[idx]); if (first) { x.moveTo(px, py); first = false; } else x.lineTo(px, py); }
+    x.stroke();
+  }
+  x.restore();
+  if (o.leg) { x.textAlign = 'right'; let lx = W-R-4; for (const s of series) { x.fillStyle = s.col; x.fillText(s.name, lx, T+10); lx -= x.measureText(s.name).width + 14; } }
+}
+function niceMax(v, mn){ const t = Math.max(mn, v*1.1), p = Math.pow(10, Math.floor(Math.log10(t))), m = t/p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10)*p; }
+function drawScopes(){
+  drawScope(cV, [{a:buf.v5, col:BLUE, name:'V₅'}, {a:buf.v6, col:RED, name:'V₆'}], {ymin:-3, ymax:15, ticks:6, lines:[{v:9, col:INK, label:'9 V brownout'}], marks:true, leg:true});
+  let lm = 0; for (let k = 0; k < buf.n; k++) lm = Math.max(lm, buf.l[k]);
+  const ymaxL = niceMax(lm, 2);
+  drawScope(cL, [{a:buf.l, col:PURPLE, name:'λ₂'}], {ymin:0, ymax:ymaxL, ticks:5, dec: ymaxL < 5 ? 1 : 0, lines:[{v:sim.prm.crit, col:INK, label:'λ₂,crit = ' + sim.prm.crit.toFixed(2)}], marks:true, leg:true});
+  drawScope(cLat, [{a:buf.ip, col:INK, name:'Iₚ (A)'}], {ymin:-2, ymax:12, ticks:7, marks:true, leg:true});
+}
+
+// ---------------------------------------------------------------- Laplacian tab
+function renderLap(){
+  const core = sim.lastCore; if (!core) return;
+  const nm = ['N1','N2','N3','N4','N5','N6'], EN = G.ENAME;
+  let h = '<tr><th></th>' + nm.map(n => '<th>' + n + '</th>').join('') + '</tr>';
+  const L = []; for (let i = 0; i < 6; i++) L.push(new Array(6).fill(0));
+  for (let e = 0; e < 7; e++) { const w = core.w[e]; if (!w) continue; const i = G.EA[e], j = G.EB[e]; L[i][i] += w; L[j][j] += w; L[i][j] -= w; L[j][i] -= w; }
+  for (let i = 0; i < 6; i++) { const offI = core.map[i] < 0; h += '<tr><th>' + nm[i] + '</th>'; for (let j = 0; j < 6; j++) h += '<td class="' + (offI || core.map[j] < 0 ? 'off' : '') + '">' + L[i][j].toFixed(2) + '</td>'; h += '</tr>'; }
+  $('tL').innerHTML = h;
+  let w = '<tr><th>edge</th><th>state</th><th>|I| A</th><th>w S</th></tr>'; const I = sim.currents();
+  for (let e = 0; e < 7; e++) w += '<tr><th>' + EN[e] + '</th><td>' + (sim.closed[e] ? 'closed' : 'open') + '</td><td>' + Math.abs(I[e]).toFixed(2) + '</td><td>' + core.w[e].toFixed(2) + '</td></tr>';
+  $('tW').innerHTML = w;
+  let ev = '<tr><th>k</th>' + core.lam.map((_, k) => '<th>' + (k+1) + '</th>').join('') + '</tr><tr><th>λₖ</th>' + core.lam.map(v => '<td>' + (Math.abs(v) < 1e-9 ? '0' : v.toFixed(3)) + '</td>').join('') + '</tr>';
+  $('tE').innerHTML = ev;
+  const sel = G.selectTie(core, sim.closed.slice(), core.lam2);
+  let c = '<tr><th>tie</th><th>joins comps</th><th>λ₂,new</th><th>Δλ₂</th><th>iters</th></tr>';
+  for (let t = 0; t < 3; t++) { const q = sel.cands[t], nmT = G.ENAME[4+t]; c += q ? '<tr><th>' + nmT + (sel.pick === 4+t ? ' ◀' : '') + '</th><td>' + (q.joins ? 'yes' : 'no') + '</td><td>' + q.lam2new.toFixed(4) + '</td><td>' + q.dl.toFixed(4) + '</td><td>' + q.iters + '</td></tr>' : '<tr><th>' + nmT + '</th><td colspan="4">' + (sim.closed[4+t] ? 'closed' : 'unreachable') + '</td></tr>'; }
+  $('tC').innerHTML = c;
+}
+
+// ---------------------------------------------------------------- main loop
+let last = performance.now(), acc = 0, lapT = 0;
+function updateStats(){
+  $('sT').textContent = sim.tMs().toFixed(1) + ' ms'; $('sL').textContent = sim.lam2.toFixed(3);
+  $('sV5').textContent = sim.V[4].toFixed(2) + ' V'; $('sV6').textContent = sim.V[5].toFixed(2) + ' V';
+  $('sIp').textContent = sim.pumpOn ? sim.Ip.toFixed(2) + ' A' : 'pump off';
+  $('sDet').textContent = sim.alarm ? 'LATCHED' : (sim.detected ? 'trigger' : 'idle');
+  const ties = ['T14','T34','T36'].filter((n, i) => sim.closed[4+i]); $('sTie').textContent = ties.length ? ties.join(' ') : 'none';
+  $('sIt').textContent = sim.prm.mode === 1 && sim.alarm ? String(sim.nIter) : '-'; $('sLat').textContent = sim.lat > 0 ? sim.lat.toFixed(1) + ' µs' : '-';
+  let m = '';
+  if (sim.step === 0 || (!sim.pumpOn && sim.closed[1] && !sim.tieLog.length && !sim.alarm)) m = 'λ₂ = 0 at nominal: the specified edges form two separate feeders (N1-N3-N5 and N2-N4-N6).';
+  else if (sever && sim.prm.mode !== 0 && sim.tMs() > sever.t + 5 && !sim.alarm && !sim.tieLog.length && sim.V[5] < 0.5) m = 'Detector blind: the severed line carried no current and λ₂ was already 0, so nothing jumped. Start the pump first, then sever (or use Pump running + sever).';
+  else if (sim.prm.mode === 0 && sim.V[5] < 0.5) m = 'Pump bus N6 is de-energised and the legacy thermal breaker has no tie-line to close.';
+  else if (sim.V[4] < 0.5 && !sim.closed[2]) m = 'N5 is islanded (e35 open) and no tie-line touches N5: no controller can restore V₅.';
+  else if (sim.V[4] < 9 || sim.V[5] < 9) m = 'A bus is below the 9 V brownout line (with Rᵢⱼ = 1.0 Ω the line drops alone keep V₅ near 8.8 V).';
+  $('msg').textContent = m;
+}
+function frame(now){
+  const dtReal = Math.min(0.1, (now - last)/1000); last = now;
+  if (!paused) {
+    acc += speed*10000*dtReal; let n = Math.min(3000, Math.floor(acc)); acc -= n;
+    while (n-- > 0) {
+      sim.advance();
+      if (sim.step % SAMP === 0) { const i = buf.head; buf.t[i] = sim.tMs(); buf.v5[i] = sim.V[4]; buf.v6[i] = sim.V[5]; buf.l[i] = sim.lam2; buf.ip[i] = sim.pumpOn ? sim.Ip : 0; buf.lat[i] = sim.lat; buf.head = (i+1) % NBUF; buf.n = Math.min(NBUF, buf.n+1); }
+    }
+    while (tieSeen < sim.tieLog.length) { const t = sim.tieLog[tieSeen++]; marks.push({t:t.t, label:G.ENAME[t.e], col:GREEN}); log(G.ENAME[t.e] + ' closed (soft start)', GREEN, t.t); }
+    while (sim._detSeen < sim.detectLog.length) { const t = sim.detectLog[sim._detSeen++]; marks.push({t, label:'detect', col:PURPLE}); log('fault detected autonomously', PURPLE, t); }
+    while (tripSeen < sim.tripLog.length) { const t = sim.tripLog[tripSeen++]; if (!t.fault) { marks.push({t:t.t, label:'trip', col:RED}); log(G.ENAME[t.e] + ' thermal breaker tripped', RED, t.t); } }
+  }
+  drawTopo(dtReal); drawScopes(); updateStats();
+  lapT += dtReal; if (lapT > 0.12 && $('p-lap').classList.contains('on')) { lapT = 0; renderLap(); }
+  requestAnimationFrame(frame);
+}
+const _reset = sim.reset.bind(sim); sim.reset = function(){ _reset(); sim._detSeen = 0; sim.detectLog = []; };
+sim.detectLog = []; sim._detSeen = 0;
+$('sSurge').dispatchEvent(new Event('input'));
+setMode(1); log('grid initialised (steady state, no events)');
+requestAnimationFrame(frame);
+window.__sim = sim;
+})();
+</script>
+</body>
+</html>

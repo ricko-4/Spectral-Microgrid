@@ -64,4 +64,4 @@ python3 src/verify_spectral_solver.py --out results --quick  # faster
 
 ## AI assistance
 
-I defined the question, the models, the controllers, the benchmarks and the tests, and I wrote about 70% of `solver.cpp` and `verify_spectral_solver.py`. Anthropic Claude and Google AI Studio wrote the remainder and refined the code. I ran the benchmarks, diagnosed failures such as the RK4 instability, and interpreted the results. I am responsible for the claims made here.
+I defined the question, the models, the controllers, the benchmarks and the tests, and I wrote about 70% of `solver.cpp` and `verify_spectral_solver.py`. Anthropic Claude wrote the remainder and refined the code. I ran the benchmarks, diagnosed failures such as the RK4 instability, and interpreted the results. I am responsible for the claims made here.
